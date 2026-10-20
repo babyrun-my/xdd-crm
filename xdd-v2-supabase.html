@@ -2383,7 +2383,7 @@ async function saveNewCustomer() {
     <td><select class="progress-sel is-urgent"><option selected>待递交</option><option>待补资料</option><option>待处理</option><option>待付款</option><option>审批中</option><option>未贴签</option><option>已完成</option><option>已取消</option></select></td>
     <td><select class="status-sel is-pending"><option selected>未完成</option><option>已完成</option><option>已取消</option></select></td>
     <td style="text-align:center;"><button class="emg-btn" onclick="toggleEmergency(this)" title="标记紧急处理">🚨</button></td>
-    <td style="text-align:center;"><button onclick="deleteCustomerRow(this)" style="background:#EF4444;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-weight:600;">删除</button></td>`;
+    <td style="text-align:center;"><button onclick="reprintReceipt(this)" title="打印单据" style="background:#1E3A5F;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:600;margin-right:4px;">🖨️</button><button onclick="deleteCustomerRow(this)" style="background:#EF4444;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-weight:600;">删除</button></td>`;
   if (tbody) {
     tbody.insertBefore(tr, tbody.firstChild);
     renumberRows();
@@ -2444,13 +2444,76 @@ async function saveNewCustomer() {
     if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
   }, 3000);
 
+  // Receipt number = this row's displayed No. (matches the customer list, so it can be
+  // found again later for a re-print), set after renumberRows() has run above.
+  document.getElementById('r-no').textContent = 'No.' + (tr.cells[0] ? tr.cells[0].textContent : '');
+  if (typeof setReceiptStatusBadge === 'function') setReceiptStatusBadge('待递交');
+  _reprintMode = false;
+
   // Show receipt
   const modal = document.getElementById('receipt-modal');
   modal.style.display = 'flex';
 }
 
+var _reprintMode = false; // true while the receipt modal is showing an EXISTING customer (re-print), not a brand-new one
+
+function setReceiptStatusBadge(progress) {
+  var el = document.getElementById('r-status');
+  if (!el) return;
+  var colors = {
+    '已完成': ['#D1FAE5','#065F46'],
+    '已取消': ['#FEE2E2','#991B1B']
+  };
+  var c = colors[progress] || ['#FEF3C7','#92400E'];
+  el.style.background = c[0];
+  el.style.color = c[1];
+  el.textContent = progress || '待递交';
+}
+
+// Re-print an existing customer's receipt from the customer list, using that row's
+// currently-displayed No. as the 单据编号 so it always matches the list.
+function reprintReceipt(btn) {
+  var tr = btn.closest('tr');
+  if (!tr) return;
+  var cells = tr.cells;
+  var noNum = cells[0] ? cells[0].textContent.trim() : '';
+  var name = cells[1] ? cells[1].textContent.trim() : '';
+  var passport = cells[2] ? cells[2].textContent.trim() : '';
+  var projSel = tr.querySelector('.proj-sel');
+  var project = projSel ? projSel.value : '';
+  var agent = cells[5] ? cells[5].textContent.trim() : '';
+  var ctSel = tr.querySelector('.cost-type-sel');
+  var costType = ctSel ? ctSel.value : 'RM';
+  var deposit = cells[9] ? cells[9].textContent.trim() : '0';
+  var price = cells[12] ? cells[12].textContent.trim() : '0';
+  var pay = cells[17] ? cells[17].textContent.trim() : '-';
+  var progSel = tr.querySelector('.progress-sel');
+  var progress = progSel ? progSel.value : '';
+  var today = new Date().toLocaleDateString('zh-CN', {year:'numeric',month:'2-digit',day:'2-digit'});
+
+  document.getElementById('r-no').textContent = 'No.' + noNum;
+  document.getElementById('r-date').textContent = today;
+  document.getElementById('r-name').textContent = name;
+  document.getElementById('r-passport').textContent = passport;
+  document.getElementById('r-project').textContent = project;
+  document.getElementById('r-deposit').textContent = costType + ' ' + (parseFloat((deposit||'0').replace(/,/g,''))||0).toLocaleString('en-MY', {minimumFractionDigits:2});
+  document.getElementById('r-price').textContent = costType + ' ' + (parseFloat((price||'0').replace(/,/g,''))||0).toLocaleString('en-MY', {minimumFractionDigits:2});
+  document.getElementById('r-pay').textContent = pay || '-';
+  document.getElementById('r-agent').textContent = agent;
+  setReceiptStatusBadge(progress);
+
+  _reprintMode = true;
+  document.getElementById('receipt-modal').style.display = 'flex';
+}
+
 function closeReceipt() {
   document.getElementById('receipt-modal').style.display = 'none';
+  if (_reprintMode) {
+    // Just re-printed an existing customer — don't navigate away or show the
+    // "new customer saved" toast, nothing was added.
+    _reprintMode = false;
+    return;
+  }
   const role = sessionStorage.getItem('xdd_role');
   if (role === 'agent') {
     // Agent: stay on 新增 page + clear form
@@ -2962,7 +3025,7 @@ async function saveFinanceRecord() {
         <span style="color:#6B7280;">支付方式</span><span id="r-pay" style="font-weight:600;color:#1E3A5F;"></span>
         <span style="grid-column:1/-1;border-top:1px solid #F3F4F6;margin:4px 0;"></span>
         <span style="color:#6B7280;">代理负责人</span><span id="r-agent" style="font-weight:600;color:#1E3A5F;"></span>
-        <span style="color:#6B7280;">状态</span><span><span style="background:#FEF3C7;color:#92400E;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600;">待处理</span></span>
+        <span style="color:#6B7280;">状态</span><span><span id="r-status" style="background:#FEF3C7;color:#92400E;padding:2px 10px;border-radius:20px;font-size:11px;font-weight:600;">待处理</span></span>
       </div>
       <div style="border-top:2px dashed #E5E7EB;margin-top:16px;padding-top:12px;text-align:center;">
         <div style="font-size:10px;color:#9CA3AF;">此单据由系统自动生成 · 小叮当服务团队群 v2.0</div>
@@ -3531,7 +3594,7 @@ function buildAndInsertCustRow(d, tbody) {
     '<td><select class="progress-sel' + (isPendingSubmit?' is-urgent':'') + '">' + progOpts + '</select></td>' +
     '<td><select class="status-sel ' + (isCompleted?'is-done':(isCancelled?'is-cancelled':'is-pending')) + '">' + statOpts + '</select></td>' +
     '<td style="text-align:center;"><button class="emg-btn' + (isUrgent ? ' active' : '') + '" onclick="toggleEmergency(this)" title="标记紧急处理">🚨</button></td>' +
-    '<td style="text-align:center;"><button onclick="deleteCustomerRow(this)" style="background:#EF4444;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-weight:600;">删除</button></td>';
+    '<td style="text-align:center;"><button onclick="reprintReceipt(this)" title="打印单据" style="background:#1E3A5F;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:600;margin-right:4px;">🖨️</button><button onclick="deleteCustomerRow(this)" style="background:#EF4444;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-weight:600;">删除</button></td>';
   tbody.appendChild(tr);
   wireRowEvents(tr);
   // Wire up events

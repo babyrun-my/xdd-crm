@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boss dashboard</title>
+<meta name="theme-color" content="#0d1211"><link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@700&display=swap" rel="stylesheet">
+<style>
+/* Same design as the proposed boss dashboard (Class 1, slide 11): 5 tiles · staff response · reminder ladder */
+:root{--bg:#0d1211;--card:#111615;--line:#2b3533;--ink:#e8efed;--mut:#93a19d;--bl:#6cb6ff;--mi:#00dcb4;--am:#ffc15a;--gr:#9ee37d;--or:#ff7a59}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,Arial,sans-serif;padding:clamp(12px,3vw,28px)}
+.m{font-family:'JetBrains Mono',monospace}
+.frame{border:2px solid var(--line);border-radius:14px;padding:clamp(14px,2.4vw,24px);max-width:1400px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+h1{font:700 clamp(18px,2.4vw,24px) 'Space Grotesk',Arial;margin:0}
+.src{color:var(--mut);font:13px 'JetBrains Mono',monospace}.src b{color:var(--mi);font-weight:400}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile{border:2px solid var(--c);border-radius:10px;padding:12px 16px;background:var(--card)}
+.tile p{margin:0;color:var(--mut);font-size:15px}.tile p span{display:block;font-size:12px}
+.tile b{display:block;font:700 clamp(28px,3.4vw,38px) 'Space Grotesk';color:var(--c);margin-top:8px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.card{border:2px solid var(--line);border-radius:10px;padding:16px 20px;background:var(--card)}
+h2{font:600 17px Inter;margin:0 0 12px}h2 span{color:var(--mut);font-weight:400}
+table{width:100%;border-collapse:collapse}th{color:var(--mut);font:12px 'JetBrains Mono';text-align:left;padding:6px 8px}
+td{padding:12px 8px;border-top:1px solid var(--line)}td.n{font-family:'JetBrains Mono',monospace;font-weight:700}
+.empty{color:var(--mut)}
+.ladder{list-style:none;padding:0;margin:0;position:relative}
+.ladder::before{content:'';position:absolute;left:11px;top:14px;bottom:30px;width:3px;background:var(--line)}
+.ladder li{display:grid;grid-template-columns:24px 84px 1fr auto;gap:12px;align-items:center;padding:10px 0;position:relative}
+.dot{width:24px;height:24px;border-radius:50%;background:var(--c);animation:pulse 2s infinite}
+.ladder li:nth-child(2) .dot{animation-delay:.5s}.ladder li:nth-child(3) .dot{animation-delay:1s}.ladder li:nth-child(4) .dot{animation-delay:1.5s}
+@keyframes pulse{50%{transform:scale(1.25)}}
+.t{font:700 15px 'JetBrains Mono';color:var(--c)}.what{font-size:15px}.what span{display:block;color:var(--mut);font-size:12px}
+.cnt{font:700 22px 'Space Grotesk';color:var(--c);min-width:34px;text-align:right}
+.note{color:var(--mut);font-size:13px;margin:10px 0 0}
+details{margin-top:14px}summary{cursor:pointer;color:var(--mut);padding:10px 0;font-size:14px;min-height:44px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:110px}.bar{flex:1;position:relative;height:100%}
+.bar i{position:absolute;bottom:0;left:0;right:0;background:var(--bl);border-radius:2px 2px 0 0}.bar i.h{background:var(--am);left:25%;right:25%}
+button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font:13px Inter;min-height:40px;cursor:pointer}
+.err{border:1px solid var(--or);color:var(--or);padding:14px;border-radius:10px}
+.brand{font:700 16px 'Space Grotesk';margin-bottom:10px}.brand b{color:var(--mi)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:600px){.ladder li{grid-template-columns:24px 70px 1fr auto;gap:8px}td{padding:10px 6px}}
+</style></head><body>
+<div class="frame">
+<p class="brand">coden<b>code</b>.my</p>
+<div class="top"><h1>Boss dashboard 老板仪表板 · today 今天</h1>
+<span class="src"><b>auto-refresh</b> · Railway PostgreSQL · <span id="at">…</span> <button id="r">Refresh 刷新</button></span></div>
+<div id="app"><p class="empty">Loading… 加载中…</p></div>
+</div>
+<script>{
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = m => m == null ? '–' : m < 60 ? `${Math.floor(m)}m ${String(Math.round((m % 1) * 60)).padStart(2, '0')}s` : `${(m / 60).toFixed(1)} h`;
+const col = m => m == null ? 'var(--mut)' : m <= 5 ? 'var(--gr)' : m <= 10 ? 'var(--am)' : 'var(--or)';
+const tile = (en, zh, v, c) => `<div class="tile" style="--c:var(--${c})"><p>${en}<span>${zh}</span></p><b>${esc(v)}</b></div>`;
+function render(d) {
+  const k = d.kpi || {}, L = d.ladder || { r1: 10, r2: 20, boss: 30 };
+  document.getElementById('at').textContent = d.at;
+  const staff = d.staff.map(s => {
+    const boss = d.overdue.some(o => o.staff === s.name && o.reminders_sent >= 3);
+    return `<tr><td>${esc(s.name)}</td><td class="n">${s.cases_30d}</td>
+      <td class="n" style="color:${col(s.avg_first_reply_min)}">${fmt(s.avg_first_reply_min)}</td>
+      <td class="n" style="color:${s.reminders_30d ? (boss ? 'var(--or)' : 'var(--am)') : 'var(--gr)'}">${s.reminders_30d}${boss ? ' → boss' : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="empty">Add staff in the Google Sheet · 在表格加员工</td></tr>';
+  const rung = (t, en, zh, n, c) => `<li style="--c:var(--${c})"><span class="dot"></span><span class="t">${t}</span><span class="what">${en}<span>${zh}</span></span><span class="cnt">${n}</span></li>`;
+  const maxDay = Math.max(1, ...d.daily.map(x => x.enquiries));
+  app.innerHTML = `
+  <div class="tiles">
+    ${tile('New enquiries', '新咨询', k.new_enquiries ?? 0, 'bl')}
+    ${tile('Answered by AI', 'AI 已回复', k.answered_by_ai ?? 0, 'mi')}
+    ${tile('Handed to staff', '转给员工', k.handed_to_staff ?? 0, 'am')}
+    ${tile('Avg staff reply', '员工平均回复', fmt(k.avg_staff_reply_min), 'gr')}
+    ${tile('Overdue now', '已逾期', k.overdue_now ?? 0, 'or')}
+  </div>
+  <div class="grid">
+    <div class="card"><h2>Staff response 员工回复 <span>(from message echoes · 30 days)</span></h2>
+      <table><tr><th>Staff</th><th>Cases</th><th>Avg reply</th><th>Reminders</th></tr>${staff}</table></div>
+    <div class="card"><h2>Reminder ladder 提醒阶梯 <span>(cases waiting for staff, now)</span></h2>
+      <ul class="ladder">
+        ${rung('0 min', 'Customer asks for a human', '客户要求真人', L.waiting ?? 0, 'bl')}
+        ${rung('+' + L.r1 + ' min', 'WhatsApp nudge to assigned staff', '提醒负责员工', L.at_r1 ?? 0, 'am')}
+        ${rung('+' + L.r2 + ' min', '2nd nudge + reassign option', '第二次提醒 + 可改派', L.at_r2 ?? 0, 'or')}
+        ${rung('+' + L.boss + ' min', 'Alert to boss', '通知老板', L.at_boss ?? 0, 'or')}
+      </ul>
+      <p class="note">Stops when staff replies (message echo). Read receipts show if staff opened the alert.</p></div>
+  </div>
+  <details><summary>More: who is waiting, status, last 30 days 更多</summary><div class="grid">
+    <div class="card"><h2>Waiting now 正在等待</h2><table><tr><th>Case</th><th>Customer</th><th>Staff</th><th>Waiting</th></tr>
+      ${d.overdue.map(o => `<tr><td class="n">${esc(o.id)}</td><td>${esc(o.customer || '+' + o.wa_id)}</td><td>${esc(o.staff || '–')}</td><td class="n" style="color:${col(o.waiting_min)}">${o.waiting_min} min</td></tr>`).join('') || '<tr><td colspan="4" class="empty">Nobody waiting 🎉</td></tr>'}</table></div>
+    <div class="card"><h2>Cases by status 案件状态</h2><table>${d.statuses.map(s => `<tr><td>${esc(s.label)} <span class="empty">${esc(s.label_zh || '')}</span></td><td class="n" style="text-align:right">${s.cases}</td></tr>`).join('')}</table></div>
+    <div class="card"><h2>Last 30 days 近 30 天 <span>blue enquiries · yellow to staff</span></h2>
+      <div class="bars">${d.daily.map(x => `<div class="bar" title="${esc(x.day)}: ${x.enquiries} / ${x.handed_over}"><i style="height:${x.enquiries / maxDay * 100}%"></i><i class="h" style="height:${x.handed_over / maxDay * 100}%"></i></div>`).join('')}</div></div>
+  </div></details>`;
+}
+async function load() {
+  try {
+    const r = await fetch('api/dashboard', { cache: 'no-store' }); const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status); render(d);
+  } catch (e) { app.innerHTML = '<p class="err">Could not load: ' + esc(e.message) + '</p>'; }
+}
+document.getElementById('r').addEventListener('click', load);
+load(); setInterval(load, 60000);
+}</script></body></html>

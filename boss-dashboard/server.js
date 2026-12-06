@@ -34,7 +34,13 @@ const Q = `SELECT json_build_object(
 
 app.get('/api/dashboard', async (req, res) => {
   try { const { rows } = await pool.query(Q); res.set('Cache-Control', 'no-store').json(rows[0].d); }
-  catch (e) { console.error(e.message); res.status(500).json({ error: 'Database not reachable or views missing (run the 3 SQL files).' }); }
+  catch (e) {
+    console.error(e.code, e.message);
+    const error = e.code === '28P01' ? 'Database password wrong: fix the password inside DATABASE_URL in Railway › Variables. 数据库密码错误。'
+      : ['42P01', '3F000', '42883'].includes(e.code) ? 'Views missing: run sql/01_tables.sql and sql/02_views.sql in Supabase › SQL Editor. 缺少视图，请运行 SQL 文件。'
+      : 'Database not reachable: check DATABASE_URL in Railway › Variables. 无法连接数据库。';
+    res.status(500).json({ error });
+  }
 });
 app.get('/health', (req, res) => res.send('ok'));
 app.use(express.static(__dirname + '/public'));

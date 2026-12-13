@@ -1335,8 +1335,8 @@ const SB_URL = 'https://kkxdhkqatalgxbsogyly.supabase.co';
 // 公开可发布密钥（publishable / anon 类，仅作 apikey 头；数据权限完全由「登录令牌 + RLS + 列级授权」决定）。
 // ⚠ P0 窗口：旧 anon key 必须强制轮换（运行手册 3.3）。部署时把下方占位符替换为新的 publishable key，
 //   或在本脚本之前注入 window.XDD_SB_PUBLISHABLE_KEY。严禁在此填写 service_role / sb_secret_ 任何服务端密钥。
-const SB_KEY_PLACEHOLDER = 'sb_publishable_MoCbBYI8PPES7_grSp2PdA_-5jRj2xZ';
-const SB_KEY = (typeof window !== 'undefined' && window.XDD_SB_PUBLISHABLE_KEY) || SB_KEY_PLACEHOLDER;
+const SB_KEY_PLACEHOLDER = '__XDD_SUPABASE_PUBLISHABLE_KEY__';
+const SB_KEY = (typeof window !== 'undefined' && window.XDD_SB_PUBLISHABLE_KEY) || 'sb_publishable_MoCbBYI8PPES7_grSp2PdA_-5jRj2xZ';
 const SB_PAGE_SIZE = 1000;      // = PostgREST pgrst.db_max_rows（单页 ≤ 1000）
 const SB_MAX_PAGES = 200;       // 分页安全上限（200 × 1000 行），防死循环
 // 新增客户同步 Google Apps Script（GAS POST，无鉴权且含护照号）—— P0 默认关闭，待老板 / STELLA 核实后再决定（运行手册 3.3.1）

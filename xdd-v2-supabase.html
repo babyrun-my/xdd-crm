@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>小叮当服务团队群 v2.0</title>
+<link rel="icon" href="data:,">
 <style>
   :root {
     --bg: #0A1A4E;
@@ -973,10 +974,10 @@
 
       <!-- Mini stats -->
       <div class="stats-grid-4" style="margin-bottom:16px;">
-        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">👥</span><span class="stat-label">总客户</span></div><div class="stat-value"><span id="cust-total">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare">加载中...</div></div>
-        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">⏳</span><span class="stat-label">未完成</span></div><div class="stat-value"><span id="cust-incomplete">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare">加载中...</div></div>
-        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">✅</span><span class="stat-label">已完成</span></div><div class="stat-value"><span id="cust-complete">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare">加载中...</div></div>
-        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">📅</span><span class="stat-label">本月新增</span></div><div class="stat-value"><span id="cust-month-new">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare">加载中...</div></div>
+        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">👥</span><span class="stat-label">总客户</span></div><div class="stat-value"><span id="cust-total">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare" id="cust-total-sub">加载中...</div></div>
+        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">⏳</span><span class="stat-label">未完成</span></div><div class="stat-value"><span id="cust-incomplete">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare" id="cust-incomplete-sub">加载中...</div></div>
+        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">✅</span><span class="stat-label">已完成</span></div><div class="stat-value"><span id="cust-complete">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare" id="cust-complete-sub">加载中...</div></div>
+        <div class="stat-card"><div class="stat-card-top"><span class="stat-icon">📅</span><span class="stat-label">本月新增</span></div><div class="stat-value"><span id="cust-month-new">0</span> <span style="font-size:14px;font-weight:500">位</span></div><div class="stat-compare" id="cust-month-new-sub">加载中...</div></div>
       </div>
 
       <!-- Filter bar -->
@@ -3934,6 +3935,10 @@ function xddSetCount(id, v) {
   if (!isFinite(n)) return;
   safeSetText(id, String(Math.round(n)));
 }
+function xddSetCustCardSub(id, v, label) {
+  if (v === null || v === undefined || v === '') return;
+  safeSetText(id, label);
+}
 function xddSetMoney(id, v) {
   var el = document.getElementById(id);
   if (!el) return;
@@ -4049,8 +4054,14 @@ function applyDashboardSummary(summary, requested) {
   xddSetCount('dash-expire-60', summary.expire_60);
   xddSetCount('dash-expire-90', summary.expire_90);
   xddSetCount('cust-total', summary.total_customers);
+  xddSetCount('cust-incomplete', summary.incomplete_count);
+  xddSetCount('cust-complete', summary.completed_count);
   xddSetCount('cust-month-new', summary.month_customers);
-  // 未完成 / 已完成不在 get_dashboard_summary 里，不改写，避免失败时被刷成 0。
+  // 副标题跟数字一起换掉。缺字段时两边都不改，避免停在「加载中...」或被刷成 0。
+  xddSetCustCardSub('cust-total-sub', summary.total_customers, '全部在库客户');
+  xddSetCustCardSub('cust-incomplete-sub', summary.incomplete_count, '跟进中');
+  xddSetCustCardSub('cust-complete-sub', summary.completed_count, '已完成办理');
+  xddSetCustCardSub('cust-month-new-sub', summary.month_customers, '所选月份新增');
   xddBlankAdminMoney();
   if (Array.isArray(summary.months)) xddFillMonthFilter(summary.months);
   // 项目分布不在汇总 RPC 里。去掉写死的演示单量，避免和真实总数并排。

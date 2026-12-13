@@ -1703,8 +1703,90 @@ function xddPageAllowed(id) {
 // ── 客户写入载荷：按角色剔除受限列（与 03 guard_customers_write 对齐）+ 只提交变更字段 ──
 function xddPickCustFields(d) {
   d = d || {};
-  var keys = ['name', 'passport', 'followup', 'project', 'agent', 'submit_date', 'pass_to', 'extra_fee', 'deposit', 'cost_type', 'price', 'cost', 'share_profit', 'remark', 'payment', 'visa_date', 'progress', 'status', 'note'];
+  var keys = ['name', 'passport', 'followup', 'project', 'agent', 'submit_date', 'pass_to', 'extra_fee', 'deposit', 'cost_type', 'price', 'cost', 'share_profit', 'remark', 'payment', 'visa_date', 'progress', 'status', 'note', 'expected_delivery_date', 'delivered_at', 'payment_confirmed_at', 'payment_ref', 'lifecycle_enforced'];
   var o = {}; keys.forEach(function(k) { o[k] = (d[k] === undefined) ? null : d[k]; }); return o;
+}
+// ── V1.1 生命周期：确认交付 / 确认收款登账（列名与 xdd-data-hardening-v1/03_lifecycle_payment_gate_draft.sql 严格一致）──
+// 交付：staff / admin → rpc_assistant_confirm_delivery（服务端写 delivered_at、补 expected_delivery_date、自动进入 stage_4、审计 source）
+// 登账：仅 admin → PATCH customers {deposit, payment_ref, payment_confirmed_at, status:'已完成'}；未收清由数据库 LIFECYCLE_PAYMENT_GATE 硬拦截
+const XDD_LIFECYCLE_COLS = ['expected_delivery_date', 'delivered_at', 'payment_confirmed_at', 'payment_ref'];
+function xddCanConfirmDelivery() { return !!(xddRole && (xddRole.role === 'admin' || xddRole.role === 'staff')); }
+function xddCanConfirmPayment() { return xddIsAdmin(); }
+function xddLifecycleButtonsHtml(d) {
+  d = d || {};
+  if (!xddRole || !d.id || d.deleted_at || d.status === '已取消' || d.status === '已完成') return '';
+  // [V1.2] 仅纳管新单（lifecycle_enforced === true）显示交付/登账入口；5,542 条历史存量单（false）及迁移前（字段缺失/null）一律不渲染
+  if (d.lifecycle_enforced !== true) return '';
+  var css = 'color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:600;margin-right:4px;';
+  var h = '';
+  if (xddCanConfirmDelivery() && !d.delivered_at) {
+    h += '<button type="button" data-xdd-act="deliver" onclick="xddConfirmDelivery(this)" title="确认交付：写入交付时间，停止跟单提醒、开始催款" style="background:#0F766E;' + css + '">🚚 交付</button>';
+  }
+  if (xddCanConfirmPayment() && d.delivered_at && !d.payment_confirmed_at) {
+    h += '<button type="button" data-xdd-act="pay" data-xdd-admin-only="1" onclick="xddConfirmPayment(this)" title="确认收款登账（必填银行回单号），收清即结案" style="background:#B8860B;' + css + '">💰 登账</button>';
+  }
+  return h;
+}
+function xddValidYmd(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(new Date(s + 'T00:00:00Z').getTime()); }
+async function xddConfirmDelivery(btn) {
+  var tr = btn && btn.closest ? btn.closest('tr') : null;
+  var id = tr && tr.dataset ? tr.dataset.sbId : '';
+  if (!id || !xddCanConfirmDelivery()) { xddShowError('当前角色无权确认交付'); return false; }
+  var o = tr._xddOrig || {};
+  if (o.lifecycle_enforced !== true) { xddShowError('该订单为历史存量单（未纳入生命周期管控），不走「确认交付」'); return false; }
+  var eta = window.prompt('确认交付：请核对预计出件日（YYYY-MM-DD，马来西亚时间）', o.expected_delivery_date || xddTodayMYT());
+  if (eta === null) return false;
+  eta = String(eta).trim();
+  if (!xddValidYmd(eta)) { xddShowError('预计出件日格式应为 YYYY-MM-DD'); return false; }
+  btn.disabled = true;
+  try {
+    await sbRpc('rpc_assistant_confirm_delivery', {p_customer_id: id, p_expected_delivery_date: eta});
+    if (typeof loadCustomersFromSupabase === 'function') await loadCustomersFromSupabase();
+    return true;
+  } catch (e) {
+    xddShowError('确认交付失败：' + xddErrorText(e));
+    btn.disabled = false;
+    return false;
+  }
+}
+async function xddConfirmPayment(btn) {
+  if (!xddCanConfirmPayment()) { xddShowError('仅管理员可确认收款登账'); return false; }
+  var tr = btn && btn.closest ? btn.closest('tr') : null;
+  var id = tr && tr.dataset ? tr.dataset.sbId : '';
+  if (!id) { xddShowError('找不到订单 ID，请刷新后重试'); return false; }
+  var o = tr._xddOrig || {};
+  if (o.lifecycle_enforced !== true) { xddShowError('该订单为历史存量单（未纳入生命周期管控），不走「确认收款登账」'); return false; }
+  var num = function(v) { return parseFloat(String(v === null || v === undefined ? '' : v).replace(/,/g, '')) || 0; };
+  var cur = o.cost_type === 'RMB' ? 'RMB' : 'MYR';
+  var unpaid = calcPending(o.price, o.extra_fee, o.deposit);
+  var ref = window.prompt('确认收款登账：当前未收 ' + cur + ' ' + unpaid.toFixed(2) + '\n请输入银行回单号 / 凭证号（必填）', o.payment_ref || '');
+  if (ref === null) return false;
+  ref = String(ref).trim();
+  if (!ref) { xddShowError('银行回单号必填，未登账'); return false; }
+  var amtIn = window.prompt('本次实收金额（' + cur + '）：收齐即结案；不足则只记实收、继续催款', unpaid > 0 ? unpaid.toFixed(2) : '0');
+  if (amtIn === null) return false;
+  var amt = parseFloat(String(amtIn).replace(/,/g, ''));
+  if (!isFinite(amt) || amt < 0) { xddShowError('实收金额必须是不小于 0 的数字'); return false; }
+  var newDeposit = Math.round((num(o.deposit) + amt) * 100) / 100;
+  var remain = calcPending(o.price, o.extra_fee, newDeposit);
+  var payload = {deposit: newDeposit, payment_ref: ref};
+  if (remain <= 0) {
+    payload.payment_confirmed_at = new Date().toISOString();
+    payload.status = '已完成';
+  } else if (!window.confirm('实收后仍欠 ' + cur + ' ' + remain.toFixed(2) + '：只记实收、不结案，继续催款？')) {
+    return false;
+  }
+  btn.disabled = true;
+  try {
+    await sbUpdateStrict('customers', id, payload);
+    if (typeof loadCustomersFromSupabase === 'function') await loadCustomersFromSupabase();
+    if (typeof syncDashboard === 'function') syncDashboard();
+    return true;
+  } catch (e) {
+    xddShowError('登账失败：' + xddErrorText(e));
+    btn.disabled = false;
+    return false;
+  }
 }
 function xddSameVal(k, a, b) {
   if (k === 'cost_type') { a = a || 'RM'; b = b || 'RM'; }
@@ -1750,6 +1832,7 @@ function xddApplyRowPermissions(tr) {
     var di = tr.querySelector('input[type="date"]'); if (di) di.disabled = true;
   }
   tr.querySelectorAll('button[onclick^="deleteCustomerRow"]').forEach(function(b) { b.remove(); });
+  tr.querySelectorAll('[data-xdd-admin-only]').forEach(function(b) { b.remove(); }); // V1.1：登账入口仅 admin
 }
 // 编辑弹窗：staff 锁 price / extra_fee / deposit / cost_type（+ 隐藏 cost / share_profit）；assistant_service 仅进度 / 状态可改
 function xddApplyEditModalPermissions() {
@@ -4172,7 +4255,7 @@ function buildAndInsertCustRow(d, tbody) {
     '<td><select class="progress-sel' + (isPendingSubmit?' is-urgent':'') + '">' + progOpts + '</select></td>' +
     '<td><select class="status-sel ' + (isCompleted?'is-done':(isCancelled?'is-cancelled':'is-pending')) + '">' + statOpts + '</select></td>' +
     '<td style="text-align:center;"><button class="emg-btn' + (isUrgent ? ' active' : '') + '" onclick="toggleEmergency(this)" title="标记紧急处理">🚨</button></td>' +
-    '<td style="text-align:center;"><button onclick="reprintReceipt(this)" title="打印单据" style="background:#1E3A5F;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:600;margin-right:4px;">🖨️</button><button onclick="deleteCustomerRow(this)" style="background:#EF4444;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-weight:600;">删除</button></td>';
+    '<td style="text-align:center;">' + xddLifecycleButtonsHtml(d) + '<button onclick="reprintReceipt(this)" title="打印单据" style="background:#1E3A5F;color:#fff;border:none;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;font-weight:600;margin-right:4px;">🖨️</button><button onclick="deleteCustomerRow(this)" style="background:#EF4444;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer;font-weight:600;">删除</button></td>';
   tbody.appendChild(tr);
   wireRowEvents(tr);
   // Wire up events

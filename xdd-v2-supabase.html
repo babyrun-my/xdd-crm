@@ -1014,6 +1014,13 @@
           </div>
         </div>
         <div class="form-row">
+          <div class="form-label">待付款 <span style="font-size:11px;color:#9CA3AF;font-weight:400;">⚡自动计算 · 卖价 − 押金</span> <span id="add-pending-hint" style="font-size:12px;font-weight:700;"></span></div>
+          <div class="input-group">
+            <span id="add-pending-cur" style="display:flex;align-items:center;background:#F3F4F6;color:#1E3A5F;font-weight:700;font-size:14px;padding:0 10px;border-radius:6px 0 0 6px;">RM</span>
+            <input id="add-pending" class="form-input" type="text" readonly tabindex="-1" placeholder="填写卖价与押金后自动计算" style="border-left:none;background:#F9FAFB;font-weight:700;cursor:default;">
+          </div>
+        </div>
+        <div class="form-row">
           <div class="form-label">代理负责人 <span class="required">*</span></div>
           <input class="form-input" type="text" placeholder="请输入代理负责人">
         </div>
@@ -2349,7 +2356,7 @@ async function saveNewCustomer() {
   const todayStr = new Date().toISOString().slice(0,10);
   const depositVal = parseFloat(deposit) || 0;
   const priceVal = parseFloat(price) || 0;
-  const balance = priceVal - depositVal;
+  const balance = calcPending(priceVal, 0, depositVal); // 新单 Extra Fee=0
   const projOptions = (projectData && projectData.length > 0 ? projectData.filter(function(p){return p.status==='on';}).map(function(p){return p.name;}) : ['马来西亚借票','代办新护照/旅行证','无盖章激活','🚗刷签人去（当天好）','🚗刷签双系统','🚗盖章(7天-10天）','🚗盖章(3天-5天）','✈️盖章(7-10天)','设置柜台服务','罚款SP14天（一本一次）','罚款SP30天（一本一次）','西马一年女佣证','东马半年','东马一年','西马半年演绎证','西马半年老人签','西马续签4年中国结婚证','西马一年PVP','西马学生证两年（1年+1年）','马来西亚考驾校服务','一年工作签开银行服务','马来西亚电子签（EVISA）','APEC（马来西人）','马来西亚和中国双认证服务','VIP快速通道（提前3天）']);
   let projOpts = projOptions.map(p => `<option${p===project?' selected':''}>${p}</option>`).join('');
   // Same safeguard as buildAndInsertCustRow: never let a project not in the current
@@ -2536,6 +2543,7 @@ function clearAddForm() {
   // Reset currency selects to RM
   var dcur = document.getElementById('deposit-cur'); if(dcur) dcur.value = 'RM';
   var pcur = document.getElementById('price-cur'); if(pcur) pcur.value = 'RM';
+  if (typeof updateAddPending==='function') updateAddPending(); // 重置待付款展示
   // Clear payment method
   const payEl = document.querySelector('#page-addcustomer input[placeholder="请填写支付方式，例如 Transfer / Cash / Wechat"]');
   if (payEl) payEl.value = '';
@@ -2581,6 +2589,7 @@ function openEditModal(tr) {
   document.getElementById('em-progress').value = progSel ? progSel.value : '待递交';
   var statSel = tds[21] ? tds[21].querySelector('select') : null;
   document.getElementById('em-status').value = statSel ? statSel.value : '未完成';
+  if (typeof updateEditPending==='function') updateEditPending(); // 待付款 只读展示
   document.getElementById('edit-cust-modal').style.display = 'flex';
 }
 function closeEditModal() {
@@ -2826,6 +2835,47 @@ function updateValidDays(tr) {
   }
 }
 
+// ── 待付款 统一口径 (Option B Phase 1) ──────────────────────────────
+// 待付款 = 卖价 + Extra Fee − 押金（不截断负数，不因已完成而清零）。全文件唯一口径。
+function calcPending(sell, extra, deposit) {
+  const n = v => parseFloat(String(v ?? '').replace(/,/g, '')) || 0;
+  return n(sell) + n(extra) - n(deposit);
+}
+// 表单只读展示：>0 橙色「待收」/ =0 绿色「已结清」/ <0 蓝色「多付」；amt=null 表示尚无输入
+function applyPendingStyle(el, hintEl, amt) {
+  var color = '#6B7280', hint = '';
+  if (amt === null) { el.value = ''; }
+  else {
+    var v = Math.round(amt * 100) / 100; if (v === 0) v = 0;
+    el.value = v.toFixed(2);
+    if (v > 0) { color = '#D97706'; hint = '待收'; }
+    else if (v === 0) { color = '#059669'; hint = '已结清'; }
+    else { color = '#2563EB'; hint = '多付'; }
+  }
+  el.style.color = color;
+  if (hintEl) { hintEl.textContent = hint; hintEl.style.color = color; }
+}
+function updateAddPending() {
+  var el = document.getElementById('add-pending'); if (!el) return;
+  var p = document.getElementById('price-amt'), d = document.getElementById('deposit-amt'), c = document.getElementById('price-cur');
+  var cur = document.getElementById('add-pending-cur'); if (cur) cur.textContent = (c && c.value) || 'RM';
+  var hintEl = document.getElementById('add-pending-hint');
+  if (!(p && p.value.trim()) && !(d && d.value.trim())) { applyPendingStyle(el, hintEl, null); return; }
+  applyPendingStyle(el, hintEl, calcPending(p ? p.value : 0, 0, d ? d.value : 0));
+}
+function updateEditPending() {
+  var el = document.getElementById('em-pending'); if (!el) return;
+  var g = function(id) { var x = document.getElementById(id); return x ? x.value : 0; };
+  applyPendingStyle(el, document.getElementById('em-pending-hint'), calcPending(g('em-price'), g('em-extrafee'), g('em-deposit')));
+}
+(function() {
+  var ADD_IDS = {'price-amt':1, 'deposit-amt':1, 'price-cur':1, 'deposit-cur':1};
+  var EM_IDS = {'em-extrafee':1, 'em-deposit':1, 'em-price':1};
+  function h(e) { var id = e.target && e.target.id; if (ADD_IDS[id]) updateAddPending(); else if (EM_IDS[id]) updateEditPending(); }
+  document.addEventListener('input', h);
+  document.addEventListener('change', h);
+})();
+
 function recalcBalance(tr) {
   const tds = tr.querySelectorAll('td');
   if (tds.length < 13) return;
@@ -2833,7 +2883,7 @@ function recalcBalance(tr) {
   const extra   = parseNum(tds[8].textContent);  // Extra Fee
   const deposit = parseNum(tds[9].textContent);  // 押金
   const sell    = parseNum(tds[12].textContent); // 卖价
-  const balance = sell + extra - deposit;
+  const balance = calcPending(sell, extra, deposit);
   tds[10].textContent = balance >= 0 ? balance.toLocaleString() : '-' + Math.abs(balance).toLocaleString();
 }
 
@@ -3060,6 +3110,7 @@ async function saveFinanceRecord() {
         <div><label style="font-size:11px;color:#6B7280;display:block;margin-bottom:3px;">Pass To</label><input id="em-passto" type="text" style="width:100%;padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px;box-sizing:border-box;"></div>
         <div><label style="font-size:11px;color:#6B7280;display:block;margin-bottom:3px;">Extra Fee</label><input id="em-extrafee" type="number" style="width:100%;padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px;box-sizing:border-box;"></div>
         <div><label style="font-size:11px;color:#6B7280;display:block;margin-bottom:3px;">押金</label><input id="em-deposit" type="number" style="width:100%;padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px;box-sizing:border-box;"></div>
+        <div><label style="font-size:11px;color:#6B7280;display:block;margin-bottom:3px;">待付款⚡ <span id="em-pending-hint" style="font-weight:700;"></span></label><input id="em-pending" type="text" readonly tabindex="-1" style="width:100%;padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px;box-sizing:border-box;background:#F9FAFB;font-weight:700;cursor:default;"></div>
         <div><label style="font-size:11px;color:#6B7280;display:block;margin-bottom:3px;">Cost Type</label><select id="em-costtype" style="width:100%;padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px;box-sizing:border-box;cursor:pointer;background:#fff;"><option value="RM">RM</option><option value="RMB">RMB</option></select></div>
         <div><label style="font-size:11px;color:#6B7280;display:block;margin-bottom:3px;">卖价</label><input id="em-price" type="number" style="width:100%;padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px;box-sizing:border-box;"></div>
         <div><label style="font-size:11px;color:#6B7280;display:block;margin-bottom:3px;">本钱</label><input id="em-cost" type="number" style="width:100%;padding:7px 10px;border:1px solid #D1D5DB;border-radius:7px;font-size:13px;box-sizing:border-box;"></div>
@@ -3166,7 +3217,7 @@ async function refreshEmgPanel() {
 // #cust-tbody (filtered by CSS visibility). Now that the table only ever holds
 // one page, they fetch the FULL matching set straight from Supabase instead —
 // so "导出" still exports every matching customer, not just the current page.
-var HEADERS = ['NO','客户姓名','护照号','跟进人','项目内容','代理名字','提交日期','Pass To','Extra Fee','押金','Cost Type','卖价','本钱','利润','分成利润','备注','支付方式','签证有效期','VALID','当前进度','状态'];
+var HEADERS = ['NO','客户姓名','护照号','跟进人','项目内容','代理名字','提交日期','Pass To','Extra Fee','押金','待付款','Cost Type','卖价','本钱','利润','分成利润','备注','支付方式','签证有效期','VALID','当前进度','状态'];
 
 function validDaysLabel(visaDate) {
   if (!visaDate) return '-';
@@ -3209,6 +3260,7 @@ async function fetchAllMatchingForExport() {
       r.pass_to || '',
       r.extra_fee || 0,
       r.deposit || 0,
+      calcPending(r.price, r.extra_fee, r.deposit),
       r.cost_type || 'RM',
       price,
       cost,
@@ -3412,7 +3464,7 @@ function syncDashboardFromData(rowsIn) {
     var visaDate = r.visa_date || '';
     var costType = r.cost_type || 'RM';
     var deposit = parseFloat(r.deposit) || 0;
-    var balance = sell - deposit;
+    var balance = calcPending(sell, r.extra_fee, deposit);
 
     // Today stats
     if (submitDate === todayStr) {
@@ -3522,7 +3574,7 @@ function syncDashboardFromData(rowsIn) {
 // Lightweight full-table scan that feeds syncDashboardFromData above — only the
 // ~9 columns the stats need, for every row, with NO DOM rows built from it. This
 // is what replaced scanning #cust-tbody (which only holds one page now).
-var DASH_STAT_COLS = 'submit_date,visa_date,progress,status,price,cost,deposit,cost_type,project';
+var DASH_STAT_COLS = 'submit_date,visa_date,progress,status,price,cost,deposit,extra_fee,cost_type,project';
 async function loadDashboardStatsFromSupabase() {
   var rows = await sbSelectAll('customers', '?select=' + DASH_STAT_COLS);
   syncDashboardFromData(rows);
@@ -3561,7 +3613,7 @@ function buildAndInsertCustRow(d, tbody) {
   var priceVal = parseFloat(d.price) || 0;
   var projForCost = (projectData && d.project) ? projectData.find(function(p){ return p.name === d.project; }) : null;
   var costVal = (d.cost != null) ? (parseFloat(d.cost) || 0) : ((projForCost && projForCost.cost != null) ? Math.abs(parseFloat(projForCost.cost) || 0) : 0);
-  var balance = priceVal - depositVal;
+  var balance = calcPending(priceVal, d.extra_fee, depositVal);
   var profit = priceVal - costVal;
   var costType = d.cost_type || 'RM';
   var isUrgent = d.note && d.note.startsWith('[U]');

@@ -545,51 +545,80 @@
     .topbar .logo-text { font-size: 12px; }
   }
 
-  /* ===== LOGIN OVERLAY ===== */
+  /* ===== LOGIN OVERLAY（P0 登录版：黑 / 白 / 金）===== */
   #login-overlay {
     position: fixed; inset: 0; z-index: 999999;
-    background: linear-gradient(135deg, #0A1628 0%, #0F2347 50%, #1A3A6B 100%);
+    background: radial-gradient(circle at 30% 20%, #1C1C1C 0%, #0B0B0B 55%, #000 100%);
     display: flex; align-items: center; justify-content: center;
     flex-direction: column;
   }
   #login-overlay.hidden { display: none; }
   .login-box {
-    background: rgba(255,255,255,0.06);
-    border: 1.5px solid rgba(255,255,255,0.12);
-    border-radius: 24px;
+    background: #111111;
+    border: 1.5px solid #C9A227;
+    border-radius: 20px;
     padding: 40px 44px;
-    width: 360px;
-    box-shadow: 0 24px 80px rgba(0,0,0,0.5);
-    backdrop-filter: blur(12px);
+    width: 360px; max-width: calc(100vw - 32px); box-sizing: border-box;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(212,175,55,0.15) inset;
     text-align: center;
   }
-  .login-logo { font-size: 64px; margin-bottom: 4px; }
-  .login-title { color: #fff; font-size: 22px; font-weight: 800; margin-bottom: 4px; }
-  .login-sub { color: #94A3B8; font-size: 13px; margin-bottom: 28px; }
-  .login-label { color: #CBD5E1; font-size: 13px; font-weight: 600; text-align: left; display: block; margin-bottom: 6px; }
+  .login-logo { font-size: 56px; margin-bottom: 4px; }
+  .login-title { color: #FFFFFF; font-size: 22px; font-weight: 800; margin-bottom: 4px; letter-spacing: .5px; }
+  .login-sub { color: #D4AF37; font-size: 13px; margin-bottom: 26px; }
+  .login-label { color: #F5F5F5; font-size: 13px; font-weight: 600; text-align: left; display: block; margin-bottom: 6px; }
   .login-input {
     width: 100%; box-sizing: border-box;
-    background: rgba(255,255,255,0.08);
-    border: 1.5px solid rgba(255,255,255,0.15);
+    background: #FFFFFF;
+    border: 1.5px solid #3A3A3A;
     border-radius: 10px; padding: 12px 16px;
-    color: #fff; font-size: 15px; font-family: inherit;
-    outline: none; transition: border .2s;
+    color: #111111; font-size: 15px; font-family: inherit;
+    outline: none; transition: border .2s, box-shadow .2s;
   }
-  .login-input:focus { border-color: #3B82F6; background: rgba(59,130,246,0.08); }
-  .login-input::placeholder { color: #64748B; }
+  .login-input:focus { border-color: #D4AF37; box-shadow: 0 0 0 3px rgba(212,175,55,0.25); }
+  .login-input::placeholder { color: #9CA3AF; }
   .login-btn {
-    width: 100%; margin-top: 20px;
-    background: linear-gradient(135deg, #2563EB, #1D4ED8);
-    color: #fff; border: none; border-radius: 10px;
-    padding: 13px; font-size: 15px; font-weight: 700;
+    width: 100%; margin-top: 22px;
+    background: linear-gradient(135deg, #E6C65C, #C9A227 55%, #A8841A);
+    color: #0B0B0B; border: none; border-radius: 10px;
+    padding: 13px; font-size: 15px; font-weight: 800;
     cursor: pointer; font-family: inherit; transition: opacity .2s;
   }
-  .login-btn:hover { opacity: .88; }
+  .login-btn:hover { opacity: .9; }
+  .login-btn:disabled { opacity: .55; cursor: wait; }
   .login-error {
-    color: #F87171; font-size: 13px; margin-top: 10px;
-    display: none; font-weight: 600;
+    color: #FF5A5A; font-size: 13px; margin-top: 12px; text-align: left;
+    display: none; font-weight: 700; line-height: 1.5;
   }
-  .login-version { color: #475569; font-size: 12px; margin-top: 20px; }
+  .login-version { color: #8A7A45; font-size: 12px; margin-top: 20px; }
+
+  /* ===== P0：顶栏账号 / 角色徽章 ===== */
+  .xdd-user-name { font-weight: 700; margin-right: 6px; }
+  .xdd-role-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; border: 1px solid #C9A227; }
+  .xdd-badge-owner { background: #111; color: #D4AF37; }
+  .xdd-badge-admin { background: #FFF8E1; color: #7A5C00; }
+  .xdd-badge-staff { background: #FFFFFF; color: #111; border-color: #111; }
+  .xdd-badge-assistant_service { background: #F3F4F6; color: #374151; border-color: #9CA3AF; }
+
+  /* ===== P0：统一红字错误条（严禁静默失败）===== */
+  #xdd-error-banner {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 1000002;
+    display: none; align-items: flex-start; gap: 12px; max-width: min(720px, calc(100vw - 24px));
+    background: #FEF2F2; color: #B91C1C; border: 2px solid #DC2626; border-radius: 10px;
+    padding: 10px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  #xdd-error-banner button { background: none; border: none; color: #B91C1C; font-size: 16px; cursor: pointer; font-weight: 800; }
+
+  /* ===== P0：方案 C 角色分级 UI（!important：localStorage.xdd_hidden_cols / 手动显示列无法绕过）===== */
+  body:not(.xdd-role-admin) .xdd-admin-only { display: none !important; }
+  body:not(.xdd-role-admin) .xdd-cost-only { display: none !important; }
+  body:not(.xdd-role-admin) #cust-table-wrap th:nth-child(14), body:not(.xdd-role-admin) #cust-table-wrap td:nth-child(14),
+  body:not(.xdd-role-admin) #cust-table-wrap th:nth-child(15), body:not(.xdd-role-admin) #cust-table-wrap td:nth-child(15),
+  body:not(.xdd-role-admin) #cust-table-wrap th:nth-child(16), body:not(.xdd-role-admin) #cust-table-wrap td:nth-child(16) { display: none !important; }
+  body:not(.xdd-role-admin) button[onclick^="deleteCustomerRow"],
+  body:not(.xdd-role-admin) button[onclick^="deleteFinanceRow"],
+  body:not(.xdd-role-admin) button[onclick^="deleteClaimRow"],
+  body:not(.xdd-role-admin) button[onclick^="deleteProject"] { display: none !important; }
+  td[data-xdd-locked="1"] { cursor: not-allowed !important; }
 
   /* Logout button */
   #logout-btn {
@@ -631,18 +660,20 @@
 </head>
 <body>
 
-<!-- LOGIN OVERLAY -->
+<!-- LOGIN OVERLAY（P0：Supabase Auth 邮箱 + 密码；未登录不发起任何数据请求）-->
 <div id="login-overlay">
-  <div class="login-box">
+  <form class="login-box" id="login-form" autocomplete="on" onsubmit="event.preventDefault(); xddDoLogin();">
     <div class="login-logo">🔔</div>
     <div class="login-title">小叮当服务团队群</div>
-    <div class="login-sub">请输入密码以继续</div>
-    <label class="login-label">🔒 访问密码</label>
-    <input class="login-input" type="password" id="login-pw" placeholder="输入密码..." autocomplete="off">
-    <div class="login-error" id="login-error">❌ 密码错误，请重新输入</div>
-    <button class="login-btn" onclick="doLogin()">进入系统</button>
-    <div class="login-version">v2.0 · 小叮当服务团队群</div>
-  </div>
+    <div class="login-sub">内部系统 · 请使用个人账号登录</div>
+    <label class="login-label" for="login-email">📧 邮箱</label>
+    <input class="login-input" type="email" id="login-email" placeholder="请输入登录邮箱" autocomplete="username" required>
+    <label class="login-label" for="login-pw" style="margin-top:14px;">🔒 密码</label>
+    <input class="login-input" type="password" id="login-pw" placeholder="请输入密码" autocomplete="current-password" required>
+    <div class="login-error" id="login-error" role="alert"></div>
+    <button class="login-btn" id="login-btn" type="submit">登录</button>
+    <div class="login-version">v2.1 · P0 安全登录版 · Supabase Auth</div>
+  </form>
 </div>
 
 
@@ -665,7 +696,7 @@
     <div class="topbar-icon">🔍</div>
     <div class="topbar-icon">🔔 <span class="badge">1</span></div>
     <div class="doraemon-small" id="dora-topbar"></div>
-    <div class="user-tag" id="role-tag">管理员 ▾</div>
+    <div class="user-tag" id="role-tag">未登录</div>
         <button id="logout-btn" onclick="doLogout()" style="display:none;background:rgba(239,68,68,0.15);color:#FCA5A5;border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;margin-left:6px;">退出登录</button>
   </div>
 </div>
@@ -684,10 +715,10 @@
     <div class="nav-item" onclick="showPage('addcustomer',this)" title="新增">
       <span class="nav-icon">➕</span> <span class="nav-label">新增</span>
     </div>
-    <div class="nav-item" onclick="showPage('projects',this)" title="项目内容">
+    <div class="nav-item xdd-admin-only" onclick="showPage('projects',this)" title="项目内容">
       <span class="nav-icon">📋</span> <span class="nav-label">项目内容</span>
     </div>
-    <div class="nav-item" onclick="showPage('finance',this)" title="财务">
+    <div class="nav-item xdd-admin-only" onclick="showPage('finance',this)" title="财务">
       <span class="nav-icon">📊</span> <span class="nav-label">财务</span>
     </div>
     <div class="nav-item" onclick="showPage('workorder',this)" title="工单">
@@ -726,7 +757,7 @@
           <div class="stat-value"><span id="dash-today-orders">0</span> <span style="font-size:14px;font-weight:500">单</span></div>
           <div class="stat-compare">较昨日 <span class="up">↑ 4 单</span></div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card xdd-cost-only">
           <div class="stat-card-top"><span class="stat-icon">🔔</span><span class="stat-label">今日利润</span></div>
           <div class="stat-value big">RM <span id="dash-today-profit-rm">0</span></div>
           <div style="font-size:15px;color:#F59E0B;font-weight:700;margin-top:2px;">RMB <span id="dash-today-profit-rmb">0</span></div>
@@ -737,13 +768,13 @@
           <div class="stat-value"><span id="dash-month-customers">0</span> <span style="font-size:14px;font-weight:500">位</span></div>
           <div class="stat-compare" id="dash-month-label">当前月份数据</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card xdd-admin-only">
           <div class="stat-card-top"><span class="stat-icon">📈</span><span class="stat-label">本月营业额</span></div>
           <div class="stat-value big">RM <span id="dash-month-revenue-rm">0</span></div>
           <div style="font-size:15px;color:#F59E0B;font-weight:700;margin-top:2px;">RMB <span id="dash-month-revenue-rmb">0</span></div>
           <div class="stat-compare" id="dash-month-revenue-label">当前月份数据</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card xdd-cost-only">
           <div class="stat-card-top"><span class="stat-icon">💰</span><span class="stat-label">本月总利润</span></div>
           <div class="stat-value big">RM <span id="dash-month-profit-rm">0</span></div>
           <div style="font-size:15px;color:#F59E0B;font-weight:700;margin-top:2px;">RMB <span id="dash-month-profit-rmb">0</span></div>
@@ -788,7 +819,7 @@
             </div>
           </div>
         </div>
-        <div class="section-card" style="border:2px solid #F59E0B;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);">
+        <div class="section-card xdd-cost-only" style="border:2px solid #F59E0B;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div class="section-title" style="color:#92400E;margin-bottom:0;"><span style="margin-right:6px;">🎁</span> 奖金池</div>
             <input type="month" id="bonus-month-picker"
@@ -848,13 +879,13 @@
             <div style="font-size:32px;font-weight:800;color:#fff;"><span id="dash-perf-orders">0</span></div>
             <div style="font-size:12px;color:#7dd3fc;margin-top:2px;">单</div>
           </div>
-          <div style="background:rgba(255,255,255,0.07);border-radius:12px;padding:16px;text-align:center;">
+          <div class="xdd-admin-only" style="background:rgba(255,255,255,0.07);border-radius:12px;padding:16px;text-align:center;">
             <div style="font-size:12px;color:#93c5fd;font-weight:600;margin-bottom:6px;">本月营业额</div>
             <div style="font-size:22px;font-weight:800;color:#34d399;">MYR <span id="dash-perf-revenue">0</span></div>
             <div style="font-size:15px;font-weight:700;color:#F59E0B;margin-top:2px;">RMB <span id="dash-perf-revenue-rmb">0</span></div>
             <div style="font-size:12px;color:#7dd3fc;margin-top:2px;">总卖价</div>
           </div>
-          <div style="background:rgba(255,255,255,0.07);border-radius:12px;padding:16px;text-align:center;">
+          <div class="xdd-cost-only" style="background:rgba(255,255,255,0.07);border-radius:12px;padding:16px;text-align:center;">
             <div style="font-size:12px;color:#93c5fd;font-weight:600;margin-bottom:6px;">本月利润</div>
             <div style="font-size:22px;font-weight:800;color:#fbbf24;">MYR <span id="dash-perf-profit">0</span></div>
             <div style="font-size:15px;font-weight:700;color:#F59E0B;margin-top:2px;">RMB <span id="dash-perf-profit-rmb">0</span></div>
@@ -913,8 +944,8 @@
         <select class="filter-select" id="cust-proj-filter" onchange="filterByProject(this.value)"><option value="">项目内容</option></select>
         <select class="filter-select" id="month-filter-sel" onchange="filterByMonth(this.value)"><option value="">月份</option></select>
         <button class="btn-primary" onclick="showPage('addcustomer',null)">➕ 新增客户</button>
-        <button class="btn-secondary" onclick="downloadCSV()" style="background:#0891b2;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;">⬇ CSV</button>
-        <button class="btn-secondary" onclick="downloadExcel()" style="background:#059669;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;">⬇ Excel</button>
+        <button class="btn-secondary xdd-admin-only" onclick="downloadCSV()" style="background:#0891b2;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;">⬇ CSV</button>
+        <button class="btn-secondary xdd-admin-only" onclick="downloadExcel()" style="background:#059669;color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;">⬇ Excel</button>
         <div class="colvis-wrap">
           <button class="btn-colvis" onclick="toggleColVisPanel()">🔧 显示列</button>
           <div class="colvis-panel" id="colvis-panel">
@@ -1221,19 +1252,7 @@
   </div><!-- /main -->
 </div><!-- /layout -->
 
-<!-- ── MODAL: CLAIM ACCESS ── -->
-<div class="modal-overlay" id="modal-claim-access">
-  <div class="modal" style="max-width:340px;">
-    <div class="modal-title">🔒 申请报销</div>
-    <div style="font-size:13px;color:#6B7280;margin-bottom:14px;">请输入报销密码</div>
-    <input class="form-input" type="password" id="claim-access-pw" placeholder="输入密码..." autocomplete="off" onkeydown="if(event.key==='Enter')confirmClaimAccess()">
-    <div id="claim-access-err" style="color:#EF4444;font-size:12px;margin-top:6px;display:none;">❌ 密码错误</div>
-    <div class="modal-footer" style="margin-top:16px;">
-      <button class="btn-secondary" onclick="document.getElementById('modal-claim-access').classList.remove('open');document.getElementById('claim-access-pw').value='';">取消</button>
-      <button class="btn-primary" onclick="confirmClaimAccess()">进入</button>
-    </div>
-  </div>
-</div>
+<!-- ── MODAL: CLAIM ACCESS：P0 已移除报销二次口令，改为按登录角色判断（见 openClaimAccess）── -->
 
 <!-- ── MODAL: ADD CLAIM ── -->
 <div class="modal-overlay" id="modal-claim">
@@ -1311,74 +1330,366 @@
 </div>
 
 <script>
-// ===== SUPABASE CONFIG =====
+// ===== SUPABASE CONFIG（P0 登录版：Supabase Auth + RLS；不再使用匿名令牌访问数据）=====
 const SB_URL = 'https://kkxdhkqatalgxbsogyly.supabase.co';
-const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtreGRoa3FhdGFsZ3hic29neWx5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MDQ4NTksImV4cCI6MjA5ODI4MDg1OX0.ewte2esrv1cOFQ5GngSA7dZqJkHCyiCcUXErxKxlClk';
-const SB_H = {'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation'};
+// 公开可发布密钥（publishable / anon 类，仅作 apikey 头；数据权限完全由「登录令牌 + RLS + 列级授权」决定）。
+// ⚠ P0 窗口：旧 anon key 必须强制轮换（运行手册 3.3）。部署时把下方占位符替换为新的 publishable key，
+//   或在本脚本之前注入 window.XDD_SB_PUBLISHABLE_KEY。严禁在此填写 service_role / sb_secret_ 任何服务端密钥。
+const SB_KEY_PLACEHOLDER = '__XDD_SUPABASE_PUBLISHABLE_KEY__';
+const SB_KEY = (typeof window !== 'undefined' && window.XDD_SB_PUBLISHABLE_KEY) || SB_KEY_PLACEHOLDER;
+const SB_PAGE_SIZE = 1000;      // = PostgREST pgrst.db_max_rows（单页 ≤ 1000）
+const SB_MAX_PAGES = 200;       // 分页安全上限（200 × 1000 行），防死循环
+// 新增客户同步 Google Apps Script（GAS POST，无鉴权且含护照号）—— P0 默认关闭，待老板 / STELLA 核实后再决定（运行手册 3.3.1）
+const XDD_ENABLE_GAS_SYNC = false;
+const XDD_AUTH_STORE = 'xdd_auth_v1';
+const XDD_COST_COL_KEYS = ['cost', 'share', 'profit'];
+// staff 不得修改（与 03 guard_customers_write v_locked 对齐）；assistant_service 只允许 progress / status / note
+const XDD_STAFF_LOCKED = ['price', 'extra_fee', 'deposit', 'cost_type', 'cost', 'share_profit'];
+const XDD_ASSIST_ALLOWED = ['progress', 'status', 'note'];
+const XDD_SYSTEM_COLS = ['id', 'created_by', 'updated_by', 'updated_at', 'created_at', 'customer_no', 'deleted_at', 'deleted_by', 'delete_reason'];
+const XDD_NUM_FIELDS = {extra_fee: 1, deposit: 1, price: 1, cost: 1, share_profit: 1};
 
-// ===== SIDEBAR COLLAPSE (2026-09-17: more room for the customer table) =====
-function toggleSidebar() {
-  var sidebar = document.getElementById('main-sidebar');
-  var main = document.querySelector('.main');
-  if (!sidebar) return;
-  var collapsed = sidebar.classList.toggle('collapsed');
-  if (main) main.classList.toggle('sidebar-collapsed', collapsed);
-  try { localStorage.setItem('xdd_sidebar_collapsed', collapsed ? '1' : '0'); } catch(e) {}
-}
-(function restoreSidebarState() {
-  try {
-    if (localStorage.getItem('xdd_sidebar_collapsed') === '1') {
-      var sidebar = document.getElementById('main-sidebar');
-      var main = document.querySelector('.main');
-      if (sidebar) sidebar.classList.add('collapsed');
-      if (main) main.classList.add('sidebar-collapsed');
-    }
-  } catch(e) {}
-})();
+var xddSession = null;   // {access_token, refresh_token, expires_at, user:{id,email}}
+var xddRole = null;      // {user_id, email, role, display_name, is_owner}
+var _xddRefreshing = null;
+var _xddBooted = false;
+var _xddLoggingOut = false;
 
-async function sbSelect(table, query='') {
-  const r = await fetch(SB_URL+'/rest/v1/'+table+query, {headers: SB_H});
-  return r.ok ? r.json() : [];
+// ── 通用工具 ──
+function safeSetText(id, v) { var el = document.getElementById(id); if (el) el.textContent = (v === null || v === undefined) ? '' : String(v); return !!el; }
+function xddTodayMYT(d) {
+  var dt = d || new Date();
+  try { return new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit'}).format(dt); }
+  catch (e) { return new Date(dt.getTime() + 8 * 3600 * 1000).toISOString().slice(0, 10); }
 }
-// Supabase/PostgREST caps any single response at the project's Max Rows setting
-// (commonly 1000), regardless of how many rows actually match the query.
-// sbSelectAll loops with limit/offset until a batch comes back short, so callers
-// that need the FULL table (e.g. the customer list + dashboard stats) don't
-// silently get truncated once the table grows past that cap.
-async function sbSelectAll(table, query='') {
-  const BATCH = 1000;
-  let offset = 0;
-  let all = [];
-  while (true) {
-    const sep = query.indexOf('?') === -1 ? '?' : '&';
-    const batch = await sbSelect(table, query + sep + 'limit=' + BATCH + '&offset=' + offset);
-    if (!batch || batch.length === 0) break;
-    all = all.concat(batch);
-    if (batch.length < BATCH) break; // last page was short → no more rows
-    offset += BATCH;
+function xddUuid() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  var b = new Uint8Array(16); crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  var h = Array.prototype.map.call(b, function(x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+function xddKeyConfigured() { return !!SB_KEY && SB_KEY !== SB_KEY_PLACEHOLDER; }
+
+// ── 统一红字报错（严禁静默失败）──
+function xddShowError(msg) {
+  var el = document.getElementById('xdd-error-banner');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'xdd-error-banner'; el.setAttribute('role', 'alert');
+    var txt = document.createElement('span'); txt.className = 'xdd-err-text'; el.appendChild(txt);
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = '关闭';
+    x.onclick = function() { el.style.display = 'none'; }; el.appendChild(x);
+    document.body.appendChild(el);
   }
+  el.querySelector('.xdd-err-text').textContent = '❌ ' + msg;
+  el.style.display = 'flex';
+  clearTimeout(el._t); el._t = setTimeout(function() { el.style.display = 'none'; }, 12000);
+  try { console.error('[XDD] ' + msg); } catch (e) {}
+}
+function xddMakeError(status, body, fallback) {
+  var e = new Error((body && (body.message || body.msg || body.error_description || body.error)) || fallback || ('HTTP ' + status));
+  e.status = status; e.code = body && (body.code || body.error_code || body.error) || ''; e.body = body;
+  return e;
+}
+function xddErrorText(e) {
+  if (!e) return '未知错误';
+  var st = e.status || 0, code = String(e.code || ''), raw = String(e.message || '');
+  if (code === 'invalid_credentials' || code === 'invalid_grant' && /credential/i.test(raw) || /Invalid login credentials/i.test(raw)) return '邮箱或密码错误';
+  if (st === 401 || code === 'PGRST301' || /JWT expired/i.test(raw)) return '登录已过期或无效，请重新登录';
+  if (code === '42501' || st === 403) return '权限不足：数据库拒绝了本次操作（' + raw + '）';
+  if (st === 0) return '网络错误：无法连接数据库，请检查网络后重试';
+  return raw || ('请求失败（HTTP ' + st + '）');
+}
+async function xddReadJson(r) { try { var t = await r.text(); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+
+// ── Supabase Auth（原生 fetch 直调 /auth/v1）──
+function xddLoadSession() {
+  try { var s = JSON.parse(localStorage.getItem(XDD_AUTH_STORE) || 'null'); if (s && s.access_token && s.refresh_token && s.user && s.user.id) return s; } catch (e) {}
+  return null;
+}
+function xddSaveSession(s) {
+  xddSession = s;
+  try { if (s) localStorage.setItem(XDD_AUTH_STORE, JSON.stringify(s)); else localStorage.removeItem(XDD_AUTH_STORE); } catch (e) {}
+}
+function xddSessionFromToken(j) {
+  var now = Math.floor(Date.now() / 1000);
+  return {
+    access_token: j.access_token, refresh_token: j.refresh_token,
+    expires_at: j.expires_at ? Number(j.expires_at) : now + (Number(j.expires_in) || 3600),
+    user: j.user ? {id: j.user.id, email: j.user.email || ''} : (xddSession ? xddSession.user : null)
+  };
+}
+async function xddAuthPost(path, payload, bearer) {
+  var h = {'apikey': SB_KEY, 'Content-Type': 'application/json'};
+  if (bearer) h['Authorization'] = 'Bearer ' + bearer;
+  var r;
+  try { r = await fetch(SB_URL + '/auth/v1/' + path, {method: 'POST', headers: h, body: JSON.stringify(payload || {})}); }
+  catch (e) { throw xddMakeError(0, null, '网络错误'); }
+  var j = await xddReadJson(r);
+  if (!r.ok) throw xddMakeError(r.status, j, '认证失败（HTTP ' + r.status + '）');
+  return j;
+}
+async function xddSignIn(email, password) {
+  var j = await xddAuthPost('token?grant_type=password', {email: email, password: password});
+  if (!j || !j.access_token) throw xddMakeError(401, j, '登录失败');
+  xddSaveSession(xddSessionFromToken(j));
+}
+async function xddRefreshSession() {
+  if (_xddRefreshing) return _xddRefreshing;
+  _xddRefreshing = (async function() {
+    if (!xddSession || !xddSession.refresh_token) throw xddMakeError(401, null, '登录已过期');
+    var j;
+    try { j = await xddAuthPost('token?grant_type=refresh_token', {refresh_token: xddSession.refresh_token}); }
+    catch (e) { if (e.status) e.status = 401; throw e; }
+    if (!j || !j.access_token) throw xddMakeError(401, j, '登录已过期');
+    xddSaveSession(xddSessionFromToken(j));
+    return xddSession;
+  })();
+  try { return await _xddRefreshing; } finally { _xddRefreshing = null; }
+}
+async function xddEnsureFreshToken() {
+  if (!xddSession) throw xddMakeError(401, null, '未登录');
+  if ((Number(xddSession.expires_at) || 0) - 60 <= Math.floor(Date.now() / 1000)) await xddRefreshSession();
+}
+async function xddSignOutRemote() {
+  if (!xddSession || !xddSession.access_token) return;
+  try { await fetch(SB_URL + '/auth/v1/logout', {method: 'POST', headers: {'apikey': SB_KEY, 'Authorization': 'Bearer ' + xddSession.access_token}}); } catch (e) {}
+}
+// token 过期 / 刷新失败 / 401 → 清除会话并退回登录遮罩（重新加载页面以清空内存中的业务数据）
+function xddForceLogout(msg) {
+  if (_xddLoggingOut) return;
+  _xddLoggingOut = true;
+  xddSaveSession(null); xddRole = null;
+  try { sessionStorage.setItem('xdd_logout_reason', msg || '登录已失效，请重新登录'); } catch (e) {}
+  try { location.reload(); } catch (e) {}
+}
+
+// ── PostgREST 统一请求：Authorization 一律为「登录用户 access_token」，apikey 为 publishable key ──
+async function sbFetch(path, opts, _retried) {
+  opts = opts || {};
+  if (!xddSession) { if (!opts.noForceLogout) xddForceLogout('请先登录'); throw xddMakeError(401, null, '未登录'); }
+  try { await xddEnsureFreshToken(); }
+  catch (e) { if (!opts.noForceLogout) xddForceLogout('登录已过期，请重新登录'); throw xddMakeError(401, null, '登录已过期'); }
+  var headers = Object.assign({'apikey': SB_KEY, 'Authorization': 'Bearer ' + xddSession.access_token, 'Content-Type': 'application/json'}, opts.headers || {});
+  var r;
+  try { r = await fetch(SB_URL + path, {method: opts.method || 'GET', headers: headers, body: opts.body}); }
+  catch (e) { throw xddMakeError(0, null, '网络错误'); }
+  if (r.status === 401) {
+    var b401 = await xddReadJson(r);
+    if (!_retried) {
+      try { await xddRefreshSession(); }
+      catch (e2) { if (!opts.noForceLogout) xddForceLogout('登录已过期，请重新登录'); throw xddMakeError(401, b401, '登录已过期'); }
+      return sbFetch(path, opts, true);
+    }
+    if (!opts.noForceLogout) xddForceLogout('登录已过期，请重新登录');
+    throw xddMakeError(401, b401, '登录已过期');
+  }
+  if (!r.ok) { var body = await xddReadJson(r); throw xddMakeError(r.status, body, '请求失败（HTTP ' + r.status + '）'); }
+  return r;
+}
+function xddWithParam(query, kv) { query = query || ''; return query + (query.indexOf('?') === -1 ? '?' : '&') + kv; }
+
+async function sbSelectStrict(table, query) {
+  var r = await sbFetch('/rest/v1/' + table + (query || ''));
+  var j = await xddReadJson(r);
+  return Array.isArray(j) ? j : [];
+}
+async function sbSelect(table, query='') {
+  try { return await sbSelectStrict(table, query); }
+  catch (e) { xddShowError('读取 ' + table + ' 失败：' + xddErrorText(e)); return []; }
+}
+// 全量分页：确定性排序 + 单页 ≤ 1000 + count=exact 校验总数，绝不静默截断（max-rows ≤ 1000 下 5,542+ 行完整加载）
+async function sbSelectAllStrict(table, query='') {
+  var q = query || '';
+  if (!/(^|[?&])order=/.test(q)) q = xddWithParam(q, 'order=id.asc');
+  var all = [], offset = 0, total = null;
+  for (var page = 0; page < SB_MAX_PAGES; page++) {
+    var hdr = page === 0 ? {'Prefer': 'count=exact'} : {};
+    var r = await sbFetch('/rest/v1/' + table + xddWithParam(q, 'limit=' + SB_PAGE_SIZE + '&offset=' + offset), {headers: hdr});
+    if (page === 0) {
+      var cr = r.headers.get('content-range');
+      if (cr && cr.indexOf('/') !== -1 && cr.split('/')[1] !== '*') total = parseInt(cr.split('/')[1], 10);
+    }
+    var batch = await xddReadJson(r);
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    all = all.concat(batch);
+    offset += batch.length;
+    if (total !== null ? all.length >= total : batch.length < SB_PAGE_SIZE) break;
+  }
+  if (page >= SB_MAX_PAGES) throw xddMakeError(500, null, '分页超过安全上限（' + SB_MAX_PAGES + ' 页），已中止');
+  if (total !== null && all.length < total) throw xddMakeError(500, null, '数据未完整加载（' + all.length + '/' + total + '）');
   return all;
 }
-async function sbInsert(table, data) {
-  const r = await fetch(SB_URL+'/rest/v1/'+table, {method:'POST', headers: SB_H, body: JSON.stringify(data)});
-  return r.ok ? r.json() : null;
+async function sbSelectAll(table, query='') {
+  try { return await sbSelectAllStrict(table, query); }
+  catch (e) { xddShowError('读取 ' + table + ' 失败：' + xddErrorText(e)); return []; }
 }
-async function sbUpsert(table, data, key='id') {
-  const h = {...SB_H, 'Prefer': 'resolution=merge-duplicates,return=representation'};
-  const r = await fetch(SB_URL+'/rest/v1/'+table, {method:'POST', headers: h, body: JSON.stringify(data)});
-  return r.ok ? r.json() : null;
+// INSERT：前端生成 UUID + Prefer: return=minimal（不触发 RETURNING *，staff 不会碰到 cost / share_profit 列级权限 → 防 42501）
+async function sbInsert(table, data) {
+  var row = Object.assign({}, data);
+  if (!row.id) row.id = xddUuid();
+  await sbFetch('/rest/v1/' + table, {method: 'POST', headers: {'Prefer': 'return=minimal'}, body: JSON.stringify(row)});
+  return {id: row.id};
+}
+// UPDATE：只提交变更字段 + Prefer: return=minimal；失败红字提示并返回 false
+async function sbUpdateStrict(table, id, data) {
+  await sbFetch('/rest/v1/' + table + '?id=eq.' + encodeURIComponent(id), {method: 'PATCH', headers: {'Prefer': 'return=minimal'}, body: JSON.stringify(data)});
+  return true;
 }
 async function sbUpdate(table, id, data) {
-  const r = await fetch(SB_URL+'/rest/v1/'+table+'?id=eq.'+id, {method:'PATCH', headers: SB_H, body: JSON.stringify(data)});
-  return r.ok;
+  try { return await sbUpdateStrict(table, id, data); }
+  catch (e) { xddShowError('保存失败（' + table + '）：' + xddErrorText(e)); return false; }
 }
-async function sbDelete(table, id) {
-  const r = await fetch(SB_URL+'/rest/v1/'+table+'?id=eq.'+id, {method:'DELETE', headers: SB_H});
-  return r.ok;
+// 软删除（02/03 契约）：仅 admin；写 deleted_at + delete_reason（deleted_at / deleted_by 由触发器取服务器 now() / auth.uid()）
+async function sbSoftDelete(table, id, reason) {
+  if (!xddCanDelete()) throw xddMakeError(403, {code: '42501', message: 'only admin may delete or restore records'}, '无删除权限');
+  var why = String(reason || '').trim();
+  if (!why) throw xddMakeError(400, null, '删除原因不能为空');
+  return sbUpdateStrict(table, id, {deleted_at: new Date().toISOString(), delete_reason: why});
+}
+async function sbRpc(fn, args) {
+  var r = await sbFetch('/rest/v1/rpc/' + fn, {method: 'POST', body: JSON.stringify(args || {})});
+  return xddReadJson(r);
 }
 
-// Password check (simple)
-const SB_PASS = 'Adam123456';
+// ── 角色（以 public.user_roles 为准；方案 C + V1.3）──
+async function xddLoadRole() {
+  var uid = xddSession && xddSession.user && xddSession.user.id;
+  if (!uid) throw xddMakeError(401, null, '未登录');
+  var r = await sbFetch('/rest/v1/user_roles?select=user_id,role,display_name,is_owner,is_active&user_id=eq.' + encodeURIComponent(uid) + '&limit=1', {noForceLogout: true});
+  var rows = await xddReadJson(r);
+  var u = Array.isArray(rows) ? rows[0] : null;
+  if (!u || u.is_active !== true) throw xddMakeError(403, null, '该账号未登记角色或已停用，请联系老板开通');
+  if (['admin', 'staff', 'assistant_service'].indexOf(u.role) === -1) throw xddMakeError(403, null, '该角色（' + u.role + '）暂未开放前端登录');
+  xddRole = {user_id: uid, email: xddSession.user.email || '', role: u.role, display_name: u.display_name || '', is_owner: u.role === 'admin' && u.is_owner === true};
+  return xddRole;
+}
+function xddIsAdmin() { return !!(xddRole && xddRole.role === 'admin'); }
+function xddIsOwner() { return xddIsAdmin() && xddRole.is_owner === true; }
+function xddCanSeeCost() { return xddIsAdmin(); }
+function xddCanExport() { return xddIsAdmin(); }
+function xddCanDelete() { return xddIsAdmin(); }
+function xddCanFinance() { return xddIsAdmin(); }
+function xddRoleLabel() {
+  if (!xddRole) return '未登录';
+  if (xddIsOwner()) return '老板 / Owner';
+  return {admin: '管理员 / Admin', staff: '员工 / Staff', assistant_service: '助理服务'}[xddRole.role] || xddRole.role;
+}
+function xddPageAllowed(id) {
+  if (!xddRole) return false;
+  if (xddIsAdmin()) return true;
+  return ['projects', 'finance'].indexOf(id) === -1;
+}
+
+// ── 客户写入载荷：按角色剔除受限列（与 03 guard_customers_write 对齐）+ 只提交变更字段 ──
+function xddPickCustFields(d) {
+  d = d || {};
+  var keys = ['name', 'passport', 'followup', 'project', 'agent', 'submit_date', 'pass_to', 'extra_fee', 'deposit', 'cost_type', 'price', 'cost', 'share_profit', 'remark', 'payment', 'visa_date', 'progress', 'status', 'note'];
+  var o = {}; keys.forEach(function(k) { o[k] = (d[k] === undefined) ? null : d[k]; }); return o;
+}
+function xddSameVal(k, a, b) {
+  if (k === 'cost_type') { a = a || 'RM'; b = b || 'RM'; }
+  if (k === 'payment') { if (a === '-') a = ''; if (b === '-') b = ''; }
+  if (XDD_NUM_FIELDS[k]) return (parseFloat(String(a === null || a === undefined ? '' : a).replace(/,/g, '')) || 0) === (parseFloat(String(b === null || b === undefined ? '' : b).replace(/,/g, '')) || 0);
+  return String(a === null || a === undefined ? '' : a).trim() === String(b === null || b === undefined ? '' : b).trim();
+}
+function xddDiffFields(orig, data) {
+  if (!orig) return Object.assign({}, data);
+  var out = {}; Object.keys(data).forEach(function(k) { if (!xddSameVal(k, orig[k], data[k])) out[k] = data[k]; }); return out;
+}
+function xddFilterCustomerUpdate(data) {
+  var role = xddRole && xddRole.role, out = {}, dropped = [];
+  Object.keys(data || {}).forEach(function(k) {
+    if (XDD_SYSTEM_COLS.indexOf(k) !== -1) { dropped.push(k); return; }
+    if (role === 'admin') out[k] = data[k];
+    else if (role === 'staff' && XDD_STAFF_LOCKED.indexOf(k) === -1) out[k] = data[k];
+    else if (role === 'assistant_service' && XDD_ASSIST_ALLOWED.indexOf(k) !== -1) out[k] = data[k];
+    else dropped.push(k);
+  });
+  return {payload: out, dropped: dropped};
+}
+function xddFilterCustomerInsert(data) {
+  var out = {};
+  Object.keys(data || {}).forEach(function(k) {
+    if (k !== 'id' && XDD_SYSTEM_COLS.indexOf(k) !== -1) return;
+    if (!xddIsAdmin() && (k === 'cost' || k === 'share_profit')) return;
+    out[k] = data[k];
+  });
+  return out;
+}
+// 列表行：非 admin 锁定受限单元格（双击不可编辑）、隐藏成本 / 分成 / 利润值、移除删除按钮
+function xddApplyRowPermissions(tr) {
+  if (!tr || xddIsAdmin()) return;
+  var tds = tr.querySelectorAll('td');
+  var role = xddRole && xddRole.role;
+  var lockIdx = role === 'staff' ? [8, 9, 12, 13, 14] : [1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 16, 17, 18];
+  lockIdx.forEach(function(i) { if (tds[i]) { tds[i].dataset.xddLocked = '1'; tds[i].title = '当前角色无权修改此字段'; } });
+  [13, 14, 15].forEach(function(i) { if (tds[i]) tds[i].textContent = '—'; });
+  var ct = tr.querySelector('.cost-type-sel'); if (ct) ct.disabled = true;
+  if (role !== 'staff') {
+    var ps = tr.querySelector('.proj-sel'); if (ps) ps.disabled = true;
+    var di = tr.querySelector('input[type="date"]'); if (di) di.disabled = true;
+  }
+  tr.querySelectorAll('button[onclick^="deleteCustomerRow"]').forEach(function(b) { b.remove(); });
+}
+// 编辑弹窗：staff 锁 price / extra_fee / deposit / cost_type（+ 隐藏 cost / share_profit）；assistant_service 仅进度 / 状态可改
+function xddApplyEditModalPermissions() {
+  var admin = xddIsAdmin(), role = xddRole && xddRole.role;
+  var fin = ['em-extrafee', 'em-deposit', 'em-costtype', 'em-price', 'em-cost', 'em-shareprofit'];
+  var all = ['em-name', 'em-passport', 'em-pic', 'em-project', 'em-agent', 'em-date', 'em-passto', 'em-extrafee', 'em-deposit', 'em-costtype', 'em-price', 'em-cost', 'em-shareprofit', 'em-pay', 'em-visadate', 'em-progress', 'em-status', 'em-note'];
+  all.forEach(function(id) {
+    var el = document.getElementById(id); if (!el) return;
+    var lock = !admin && (role === 'staff' ? fin.indexOf(id) !== -1 : ['em-progress', 'em-status'].indexOf(id) === -1);
+    el.disabled = lock; if ('readOnly' in el) el.readOnly = lock;
+    el.style.background = lock ? '#F3F4F6' : ''; el.title = lock ? '当前角色只读（数据库写守卫保护字段）' : '';
+  });
+  ['em-cost', 'em-shareprofit'].forEach(function(id) {
+    var el = document.getElementById(id); if (!el) return;
+    if (el.parentElement) el.parentElement.style.display = admin ? '' : 'none';
+    if (!admin) el.value = '';
+  });
+}
+// 删除原因弹窗（必填，非空才可提交）
+function xddAskDeleteReason(title) {
+  return new Promise(function(resolve) {
+    var ov = document.createElement('div');
+    ov.id = 'xdd-del-modal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:1000001;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var box = document.createElement('div');
+    box.style.cssText = 'background:#fff;border-radius:14px;max-width:420px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.4);border-top:4px solid #C9A227;';
+    var h = document.createElement('div'); h.style.cssText = 'font-size:16px;font-weight:800;color:#111;margin-bottom:6px;'; h.textContent = title || '确认删除';
+    var tip = document.createElement('div'); tip.style.cssText = 'font-size:12px;color:#6B7280;margin-bottom:10px;';
+    tip.textContent = '软删除：记录进入回收站保留 30 天（到期仅提醒老板复核，不会自动物理删除）。请填写删除原因（必填）。';
+    var ta = document.createElement('textarea'); ta.id = 'xdd-del-reason'; ta.rows = 3;
+    ta.style.cssText = 'width:100%;box-sizing:border-box;border:1.5px solid #D1D5DB;border-radius:8px;padding:8px;font-size:13px;font-family:inherit;';
+    var err = document.createElement('div'); err.id = 'xdd-del-err'; err.style.cssText = 'color:#DC2626;font-size:12px;font-weight:700;margin-top:6px;display:none;'; err.textContent = '❌ 删除原因不能为空';
+    var row = document.createElement('div'); row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;margin-top:14px;';
+    var cancel = document.createElement('button'); cancel.type = 'button'; cancel.id = 'xdd-del-cancel'; cancel.textContent = '取消';
+    cancel.style.cssText = 'padding:8px 18px;border:1px solid #D1D5DB;border-radius:8px;background:#fff;color:#111;font-weight:600;cursor:pointer;';
+    var ok = document.createElement('button'); ok.type = 'button'; ok.id = 'xdd-del-ok'; ok.textContent = '确认删除';
+    ok.style.cssText = 'padding:8px 18px;border:none;border-radius:8px;background:#111;color:#D4AF37;font-weight:700;cursor:pointer;';
+    row.appendChild(cancel); row.appendChild(ok);
+    [h, tip, ta, err, row].forEach(function(x) { box.appendChild(x); });
+    ov.appendChild(box); document.body.appendChild(ov);
+    function done(v) { ov.remove(); resolve(v); }
+    cancel.onclick = function() { done(null); };
+    ok.onclick = function() {
+      var v = (ta.value || '').trim();
+      if (!v) { err.style.display = 'block'; ta.style.borderColor = '#DC2626'; return; }
+      done(v);
+    };
+    try { ta.focus(); } catch (e) {}
+  });
+}
+// 导出：仅 admin；先调用 rpc('log_export', { p_table, p_rows }) 留痕，RPC 成功后才允许下载
+async function xddExportWithAudit() {
+  if (!xddCanExport()) { xddShowError('当前角色无导出权限'); return null; }
+  try {
+    var rows = await fetchAllMatchingForExport();
+    await sbRpc('log_export', {p_table: 'customers', p_rows: rows.length});
+    return rows;
+  } catch (e) { xddShowError('导出失败（未下载任何文件）：' + xddErrorText(e)); return null; }
+}
 // ===== END SUPABASE CONFIG =====
 
 
@@ -1399,6 +1710,10 @@ starPositions.forEach(([x,y],i) => {
 
 // ── NAVIGATION ──
 function showPage(id, navEl) {
+  if (typeof xddPageAllowed === 'function' && !xddPageAllowed(id)) {
+    xddShowError(xddRole ? '当前角色无权访问该页面' : '请先登录');
+    return;
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-' + id).classList.add('active');
   document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
@@ -1441,27 +1756,20 @@ const DEFAULT_PROJECTS = [
 
 async function loadProjectsFromSupabase() {
   const tbody = document.getElementById('proj-tbody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-light);padding:20px;">加载中...</td></tr>';
-  const rows = await sbSelect('projects', '?order=sort_order.asc,id.asc');
-  if (rows && rows.length > 0) {
-    projectData = rows.map((r, i) => ({
-      id: i + 1,
-      sbId: r.id,
-      name: r.name || '',
-      cost: Number(r.cost) || 0,
-      status: r.status === '已启用' ? 'on' : 'off',
-      sort_order: r.sort_order || i + 1
-    }));
-  } else {
-    // Seed Supabase with defaults on first run
-    for (let i = 0; i < DEFAULT_PROJECTS.length; i++) {
-      const d = DEFAULT_PROJECTS[i];
-      const res = await sbInsert('projects', {name:d.name, cost:d.cost, status:d.status, sort_order:i+1});
-      const sbId = res && res[0] ? res[0].id : null;
-      projectData.push({id:i+1, sbId, name:d.name, cost:d.cost, status: d.status==='已启用'?'on':'off'});
-    }
-  }
+  if (tbody) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-light);padding:20px;">加载中...</td></tr>';
+  // P0：读脱敏视图 v_projects（cost 仅 admin 可见，其余角色为 NULL）；排除已软删
+  const rows = await sbSelectAll('v_projects', '?deleted_at=is.null&order=sort_order.asc,id.asc');
+  projectData = (rows || []).map((r, i) => ({
+    id: i + 1,
+    sbId: r.id,
+    name: r.name || '',
+    cost: Number(r.cost) || 0,
+    status: r.status === '已启用' ? 'on' : 'off',
+    sort_order: r.sort_order || i + 1
+  }));
+  // P0：取消「表为空时自动写入默认项目」——读取失败或无权限时自动写库会造成重复 / 越权写入
   renderProjects();
+  if (tbody && projectData.length === 0) tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-light);padding:20px;">暂无项目（请管理员在「项目内容」页新增）</td></tr>';
   syncAddProjDropdown();
 }
 
@@ -1541,7 +1849,7 @@ function wireProjDrag() {
       const moved = projectData.splice(srcIdx, 1)[0];
       projectData.splice(tgtIdx, 0, moved);
       projectData.forEach(function(p, i) { p.id = i + 1; p.sort_order = i + 1; });
-      projectData.forEach(function(p) { if (p.sbId) sbUpdate('projects', p.sbId, {sort_order: p.sort_order}); });
+      if (xddIsAdmin()) projectData.forEach(function(p) { if (p.sbId) sbUpdate('projects', p.sbId, {sort_order: p.sort_order}); }); else xddShowError('仅管理员可调整项目排序');
       renderProjects();
       syncAddProjDropdown();
     });
@@ -1574,7 +1882,7 @@ function saveCost(id) {
     disp.style.color = 'var(--green)';
     setTimeout(()=>{ disp.style.color = 'var(--accent)'; }, 1000);
     // Sync to Supabase (store negative for RMB)
-    if (p && p.sbId) sbUpdate('projects', p.sbId, {cost: storedCost});
+    if (p && p.sbId) sbUpdate('projects', p.sbId, {cost: storedCost}).then(function(ok) { if (!ok) loadProjectsFromSupabase(); });
   } else {
     cancelCost(id);
   }
@@ -1605,36 +1913,42 @@ function toggleStatus(id, sel) {
   sel.className = `status-badge ${p.status==='on'?'status-on':'status-off'}`;
   syncAddProjDropdown();
   // Sync to Supabase
-  if (p && p.sbId) sbUpdate('projects', p.sbId, {status: p.status==='on'?'已启用':'暂停服务'});
+  if (p && p.sbId) sbUpdate('projects', p.sbId, {status: p.status==='on'?'已启用':'暂停服务'}).then(function(ok) { if (!ok) loadProjectsFromSupabase(); });
 }
 
-function deleteProject(id) {
-  if(confirm('确定要删除这个项目吗？')) {
-    const p = projectData.find(x=>x.id===id);
-    const idx = projectData.findIndex(x=>x.id===id);
-    if(idx>-1) {
-      projectData.splice(idx,1);
-      // Re-number display ids
-      projectData.forEach((item,i) => { item.id = i+1; });
-      renderProjects();
-      syncAddProjDropdown();
-      // Delete from Supabase
-      if (p && p.sbId) sbDelete('projects', p.sbId);
-    }
+async function deleteProject(id) {
+  if (!xddCanDelete()) { xddShowError('仅管理员可删除项目'); return; }
+  const p = projectData.find(x=>x.id===id);
+  if (!p || !p.sbId) return;
+  const reason = await xddAskDeleteReason('删除项目：' + p.name);
+  if (!reason) return;
+  try {
+    await sbSoftDelete('projects', p.sbId, reason);   // P0：软删除，禁止 HTTP DELETE
+  } catch (e) { xddShowError('删除项目失败：' + xddErrorText(e)); return; }
+  const idx = projectData.findIndex(x=>x.id===id);
+  if (idx > -1) {
+    projectData.splice(idx,1);
+    projectData.forEach((item,i) => { item.id = i+1; });
+    renderProjects();
+    syncAddProjDropdown();
   }
 }
 
 async function addProject() {
+  if (!xddIsAdmin()) { xddShowError('仅管理员可新增项目'); return; }
   const name = document.getElementById('new-proj-name').value.trim();
   const cost = document.getElementById('new-proj-cost').value.trim();
   const cur = document.getElementById('new-proj-cost-cur')?.value || 'MYR';
-  if(!name||!cost) { alert('请填写项目名称和本钱'); return; }
+  if(!name||!cost) { xddShowError('请填写项目名称和本钱'); return; }
   const newId = projectData.length ? Math.max(...projectData.map(p=>p.id))+1 : 1;
   const newSortOrder = projectData.length + 1;
   const storedCost = cur === 'RMB' ? -Number(cost) : Number(cost);
-  // Insert to Supabase and capture returned ID
-  const result = await sbInsert('projects', {name:name, cost:storedCost, status:'已启用', sort_order:newSortOrder});
-  const sbId = result && result[0] ? result[0].id : null;
+  // P0：前端生成 UUID + return=minimal（projects.cost 对 authenticated 无列级 SELECT，禁止 RETURNING *）
+  let sbId = null;
+  try {
+    const res = await sbInsert('projects', {id: xddUuid(), name:name, cost:storedCost, status:'已启用', sort_order:newSortOrder});
+    sbId = res.id;
+  } catch (e) { xddShowError('新增项目失败（未写入数据库）：' + xddErrorText(e)); return; }
   projectData.push({id:newId, sbId, name, cost:storedCost, status:'on'});
   document.getElementById('new-proj-name').value='';
   document.getElementById('new-proj-cost').value='';
@@ -1652,11 +1966,9 @@ document.querySelectorAll('.tab').forEach(tab => {
   });
 });
 
-// Init — load projects from Supabase
-// Load projects first, then customers (so project dropdown is ready)
-loadProjectsFromSupabase().then(function() {
-  loadCustomersFromSupabase();
-  // Populate project filter dropdown from projectData
+// Init — P0：不再在脚本加载时直接查询数据库；登录成功后由 xddBootData() 依次加载项目与客户
+// （未登录前 0 个数据表请求）
+function xddPopulateProjFilter() {
   var sel = document.getElementById('cust-proj-filter');
   if (sel && projectData && projectData.length) {
     sel.innerHTML = '<option value="">项目内容</option>';
@@ -1667,7 +1979,7 @@ loadProjectsFromSupabase().then(function() {
       sel.appendChild(o);
     });
   }
-});
+}
 
 // ── DORAEMON SVG ──
 function initDoraemon() {
@@ -1779,7 +2091,7 @@ function renderColVisChecks() {
   var hidden = getHiddenCols();
   var box = document.getElementById('colvis-checks');
   if (!box) return;
-  box.innerHTML = COLVIS_COLS.map(function(c){
+  box.innerHTML = COLVIS_COLS.filter(function(c){ return xddCanSeeCost() || XDD_COST_COL_KEYS.indexOf(c.key) === -1; }).map(function(c){
     var checked = hidden.indexOf(c.key) === -1 ? 'checked' : '';
     return '<label><input type="checkbox" data-key="' + c.key + '" ' + checked + ' onchange="toggleColVisCol(this)">' + c.label + '</label>';
   }).join('');
@@ -1924,6 +2236,7 @@ const EDITABLE_COLS = new Set([1,2,3,5,7,8,9,12,13,14,16,17]); // 10=待付款 a
     td.setAttribute('spellcheck', 'false');
 
     td.addEventListener('dblclick', () => {
+      if (td.dataset.xddLocked === '1') { xddShowError('当前角色无权修改此字段'); return; }
       activeEl = td;
       isDate = false;
       didConfirm = false;
@@ -1969,6 +2282,7 @@ const EDITABLE_COLS = new Set([1,2,3,5,7,8,9,12,13,14,16,17]); // 10=待付款 a
     td.style.cursor = 'default';
 
     td.addEventListener('dblclick', () => {
+      if (td.dataset.xddLocked === '1') { xddShowError('当前角色无权修改此字段'); return; }
       activeEl = input;
       isDate = true;
       didConfirm = false;
@@ -2067,7 +2381,8 @@ async function loadFinanceFromSupabase() {
   var tbody = document.getElementById('finance-tbody');
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-light);padding:24px;">加载中...</td></tr>';
-  var rows = await sbSelect('finance', '?order=date.desc,created_at.desc');
+  if (!xddCanFinance()) { tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:#DC2626;padding:24px;font-weight:700;">当前角色无权查看财务数据</td></tr>'; return; }
+  var rows = await sbSelectAll('finance', '?deleted_at=is.null&order=date.desc,created_at.desc,id.desc');
   tbody.innerHTML = '';
   if (!rows || rows.length === 0) {
     tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-light);padding:24px;">暂无财务记录，点击「新增记录」添加</td></tr>';
@@ -2098,39 +2413,19 @@ function buildAndInsertFinanceRow(d, tbody, append) {
   else { if (tbody.querySelector('td[colspan]')) tbody.innerHTML = ''; tbody.insertBefore(tr, tbody.firstChild); }
 }
 
-// ══ CLAIM ACCESS ══
-var _claimNavEl = null;
+// ══ CLAIM ACCESS ══（P0：报销二次口令已移除，改为按登录角色判断：admin / staff / assistant_service 可进入）
 function openClaimAccess(navEl) {
-  var role = sessionStorage.getItem('xdd_role');
-  if (role === 'admin') {
-    showPage('claim', navEl);
+  if (!xddRole || ['admin', 'staff', 'assistant_service'].indexOf(xddRole.role) === -1) {
+    xddShowError('请先登录有效账号后再申请报销');
     return;
   }
-  _claimNavEl = navEl;
-  document.getElementById('claim-access-pw').value = '';
-  var err = document.getElementById('claim-access-err');
-  if (err) err.style.display = 'none';
-  document.getElementById('modal-claim-access').classList.add('open');
-  setTimeout(function(){ document.getElementById('claim-access-pw').focus(); }, 100);
-}
-
-function confirmClaimAccess() {
-  var pw = (document.getElementById('claim-access-pw').value || '').trim();
-  if (pw === STAFF_PW) {
-    document.getElementById('modal-claim-access').classList.remove('open');
-    document.getElementById('claim-access-pw').value = '';
-    showPage('claim', _claimNavEl);
-  } else {
-    var err = document.getElementById('claim-access-err');
-    if (err) { err.style.display = 'block'; setTimeout(function(){ err.style.display='none'; }, 2000); }
-    document.getElementById('claim-access-pw').value = '';
-  }
+  showPage('claim', navEl);
 }
 
 // ══ CLAIM FUNCTIONS ══
 function openClaimModal() {
   var d = new Date();
-  var today = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  var today = xddTodayMYT(d);
   var el = document.getElementById('clm-date'); if (el) el.value = today;
   ['clm-person','clm-cat','clm-desc','clm-amount','clm-note'].forEach(function(id){ var e=document.getElementById(id); if(e) e.value=''; });
   document.getElementById('modal-claim').classList.add('open');
@@ -2141,7 +2436,7 @@ async function loadClaims() {
   var tbody = document.getElementById('claim-tbody');
   if (!tbody) return;
   tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#9CA3AF;padding:32px;">加载中...</td></tr>';
-  var rows = await sbSelect('claims', '?order=date.desc,created_at.desc');
+  var rows = await sbSelectAll('claims', '?deleted_at=is.null&order=date.desc,created_at.desc,id.desc');
   tbody.innerHTML = '';
   if (!rows || rows.length === 0) {
     tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#9CA3AF;padding:32px;">暂无报销记录，点击「新增记录」添加</td></tr>';
@@ -2177,11 +2472,13 @@ async function saveClaim() {
   var amount = document.getElementById('clm-amount').value;
   var note = document.getElementById('clm-note').value.trim();
   if (!date || !person || !cat || !desc || !amount) { alert('请填写所有必填项（日期、员工姓名、分类、说明、金额）'); return; }
-  var result = await sbInsert('claims', { date, person, category: cat, description: desc, amount: parseFloat(amount), note });
-  if (!result || !result[0]) { alert('保存失败，请重试'); return; }
+  // P0：created_by 必须 = 当前登录用户（03 p0_claims_insert WITH CHECK）；前端生成 UUID + return=minimal
+  var rec = { id: xddUuid(), date: date, person: person, category: cat, description: desc, amount: parseFloat(amount), note: note, created_by: xddSession && xddSession.user ? xddSession.user.id : null };
+  try { await sbInsert('claims', rec); }
+  catch (e) { xddShowError('报销保存失败（未写入数据库）：' + xddErrorText(e)); return; }
   var tbody = document.getElementById('claim-tbody');
   if (tbody) {
-    buildAndInsertClaimRow(result[0], tbody, false);
+    buildAndInsertClaimRow(rec, tbody, false);
     var cnt = document.getElementById('claim-count');
     if (cnt) cnt.textContent = '共 ' + tbody.querySelectorAll('tr[data-sb-id]').length + ' 条记录';
   }
@@ -2189,11 +2486,15 @@ async function saveClaim() {
 }
 
 async function deleteClaimRow(btn) {
-  if (!confirm('确定要删除这条报销记录吗？')) return;
+  if (!xddCanDelete()) { xddShowError('仅管理员可删除报销记录'); return; }
   var tr = btn.closest('tr');
   if (!tr) return;
   var id = tr.dataset.sbId;
-  if (id) await sbDelete('claims', id);
+  if (!id) return;
+  var reason = await xddAskDeleteReason('删除报销记录');
+  if (!reason) return;
+  try { await sbSoftDelete('claims', id, reason); }
+  catch (e) { xddShowError('删除报销记录失败：' + xddErrorText(e)); return; }
   tr.remove();
   var tbody = document.getElementById('claim-tbody');
   var cnt = document.getElementById('claim-count');
@@ -2220,11 +2521,15 @@ function updateFinanceStats(rows) {
 }
 
 async function deleteFinanceRow(btn) {
-  if (!confirm('确定要删除这条财务记录吗？')) return;
+  if (!xddCanDelete()) { xddShowError('仅管理员可删除财务记录'); return; }
   var tr = btn.closest('tr');
   if (!tr) return;
   var id = tr.dataset.sbId;
-  if (id) await sbDelete('finance', id);
+  if (!id) return;
+  var reason = await xddAskDeleteReason('删除财务记录');
+  if (!reason) return;
+  try { await sbSoftDelete('finance', id, reason); }
+  catch (e) { xddShowError('删除财务记录失败：' + xddErrorText(e)); return; }
   tr.remove();
   var tbody = document.getElementById('finance-tbody');
   var visible = tbody ? tbody.querySelectorAll('tr:not([style*="display: none"])').length : 0;
@@ -2344,16 +2649,37 @@ async function saveNewCustomer() {
   document.getElementById('r-pay').textContent = pay || '-';
   document.getElementById('r-agent').textContent = agent;
 
+  // ── P0 硬门禁：先写入 Supabase 成功，才渲染列表行 / 出单据（失败红字提示，绝不假成功）──
+  // 前端生成 UUID + Prefer: return=minimal：staff / assistant_service 写入后不会因 RETURNING * 触碰 cost / share_profit 列级权限（42501）
+  const todayStr = xddTodayMYT(); // MYT（Asia/Kuala_Lumpur）日期，避免 UTC 0–8 点跨日
+  const newCustId = xddUuid();
+  var custData = {id:newCustId, name:name, passport:passport, project:project, agent:agent, deposit:Number(deposit)||0, cost_type:depositCur||'RM', price:Number(price)||0, payment:pay, submit_date:todayStr, progress:'待递交', status:'未完成'};
+  try {
+    await sbInsert('customers', xddFilterCustomerInsert(custData));
+  } catch (e) {
+    xddShowError('保存客户失败（未写入数据库，请重试）：' + xddErrorText(e));
+    _savingCustomer = false;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
+    return;
+  }
+  if (XDD_ENABLE_GAS_SYNC && window.XDD_GAS_SYNC_URL) {
+    // 旧 GAS 同步（含护照号、无鉴权）——P0 默认关闭且端点不再写入源码；须经老板 / STELLA 核实后经部署配置注入（运行手册 3.3.1）
+    fetch(window.XDD_GAS_SYNC_URL, {
+      method: 'POST', mode: 'no-cors', headers: {'Content-Type': 'text/plain'},
+      body: JSON.stringify({type: 'INSERT', record: custData})
+    }).catch(function(){});
+  }
+
   // Insert new row into customer table
   const tbody = document.getElementById('cust-tbody');
   // Get next customer_no from Supabase
   var nextNo = 1;
   try {
-    var maxRows = await sbSelect('customers', '?select=customer_no&order=customer_no.desc&limit=1');
+    var maxRows = await sbSelect('v_customers', '?select=customer_no&order=customer_no.desc&limit=1');
     if (maxRows && maxRows.length && maxRows[0].customer_no) nextNo = maxRows[0].customer_no + 1;
   } catch(e) {}
   const rowCount = nextNo;
-  const todayStr = new Date().toISOString().slice(0,10);
+  // todayStr 已在写库前按 MYT 计算（见上）
   const depositVal = parseFloat(deposit) || 0;
   const priceVal = parseFloat(price) || 0;
   const balance = calcPending(priceVal, 0, depositVal); // 新单 Extra Fee=0
@@ -2429,21 +2755,11 @@ async function saveNewCustomer() {
     var newStatSel = tr.querySelector('.status-sel');
     if (newStatSel) newStatSel.addEventListener('change', function(){ saveNewRowStorage(); if(typeof updateStatusColor==='function') updateStatusColor(newStatSel); });
   }
-  // Save to Supabase (let Supabase auto-generate UUID) + sync to Google Sheets
-  var custData = {name:name, passport:passport, project:project, agent:agent, deposit:Number(deposit)||0, cost_type:depositCur||'RM', price:Number(price)||0, payment:pay, submit_date:todayStr, progress:'待递交', status:'未完成'};
-  // 立即 POST 到 Google Apps Script（不等 Supabase 回调，最可靠）
-  fetch('https://script.google.com/macros/s/AKfycbwPIZOPr2Eq1YMk4aWQG00LjjPnvFoup_OxvK25eywgijdU3SOL_EiIyA7FRL_a_NPN-A/exec', {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: {'Content-Type': 'text/plain'},
-    body: JSON.stringify({type: 'INSERT', record: custData})
-  }).catch(function(){});
-  // 同时存入 Supabase
-  sbInsert('customers', custData).then(function(res){
-    if (res && res[0] && res[0].id) { tr.dataset.custId = res[0].id; }
-  });
-  var newId = 'cust_' + Date.now() + '_' + Math.random().toString(36).substr(2,5);
-  tr.dataset.custId = newId;
+  // P0：已在上方写库成功；行绑定真实 UUID，后续编辑只提交变更字段
+  tr.dataset.sbId = newCustId;
+  tr.dataset.custId = newCustId;
+  tr._xddOrig = xddPickCustFields(custData);
+  xddApplyRowPermissions(tr);
 
   // Unlock submit button
   setTimeout(function() {
@@ -2521,8 +2837,8 @@ function closeReceipt() {
     _reprintMode = false;
     return;
   }
-  const role = sessionStorage.getItem('xdd_role');
-  if (role === 'agent') {
+  const role = xddRole ? xddRole.role : '';
+  if (role === 'assistant_service') {
     // Agent: stay on 新增 page + clear form
     showPage('addcustomer');
     clearAddForm();
@@ -2590,6 +2906,7 @@ function openEditModal(tr) {
   var statSel = tds[21] ? tds[21].querySelector('select') : null;
   document.getElementById('em-status').value = statSel ? statSel.value : '未完成';
   if (typeof updateEditPending==='function') updateEditPending(); // 待付款 只读展示
+  xddApplyEditModalPermissions(); // P0：按角色锁定受限财务字段
   document.getElementById('edit-cust-modal').style.display = 'flex';
 }
 function closeEditModal() {
@@ -2600,27 +2917,29 @@ function saveEditModal() {
   if (!_editModalTr) return;
   var tr = _editModalTr;
   var tds = tr.querySelectorAll('td');
+  // P0：被角色锁定（disabled）的字段一律不回写，避免 staff / assistant_service 触碰写守卫
+  function L(id) { var e = document.getElementById(id); return !!(e && e.disabled); }
   function st(i, v) { if (tds[i]) tds[i].textContent = v; }
   function setSel(i, v) { var s=tds[i]?tds[i].querySelector('select'):null; if(s) s.value=v; }
-  st(1, document.getElementById('em-name').value.trim());
-  st(2, document.getElementById('em-passport').value.trim());
-  st(3, document.getElementById('em-pic').value.trim());
-  setSel(4, document.getElementById('em-project').value);
-  st(5, document.getElementById('em-agent').value.trim());
-  st(6, document.getElementById('em-date').value);
-  st(7, document.getElementById('em-passto').value.trim());
-  st(8, document.getElementById('em-extrafee').value || '0');
-  st(9, document.getElementById('em-deposit').value || '0');
-  setSel(11, document.getElementById('em-costtype').value);
-  st(12, document.getElementById('em-price').value || '0');
-  st(13, document.getElementById('em-cost').value || '0');
-  st(14, document.getElementById('em-shareprofit').value || '0');
-  st(16, document.getElementById('em-note').value.trim());
-  st(17, document.getElementById('em-pay').value.trim());
+  if (!L('em-name')) st(1, document.getElementById('em-name').value.trim());
+  if (!L('em-passport')) st(2, document.getElementById('em-passport').value.trim());
+  if (!L('em-pic')) st(3, document.getElementById('em-pic').value.trim());
+  if (!L('em-project')) setSel(4, document.getElementById('em-project').value);
+  if (!L('em-agent')) st(5, document.getElementById('em-agent').value.trim());
+  if (!L('em-date')) st(6, document.getElementById('em-date').value);
+  if (!L('em-passto')) st(7, document.getElementById('em-passto').value.trim());
+  if (!L('em-extrafee')) st(8, document.getElementById('em-extrafee').value || '0');
+  if (!L('em-deposit')) st(9, document.getElementById('em-deposit').value || '0');
+  if (!L('em-costtype')) setSel(11, document.getElementById('em-costtype').value);
+  if (!L('em-price')) st(12, document.getElementById('em-price').value || '0');
+  if (!L('em-cost')) st(13, document.getElementById('em-cost').value || '0');
+  if (!L('em-shareprofit')) st(14, document.getElementById('em-shareprofit').value || '0');
+  if (!L('em-note')) st(16, document.getElementById('em-note').value.trim());
+  if (!L('em-pay')) st(17, document.getElementById('em-pay').value.trim());
   var visaInp = tds[18] ? tds[18].querySelector('input[type="date"]') : null;
-  if (visaInp) visaInp.value = document.getElementById('em-visadate').value;
-  setSel(20, document.getElementById('em-progress').value);
-  setSel(21, document.getElementById('em-status').value);
+  if (visaInp && !L('em-visadate')) visaInp.value = document.getElementById('em-visadate').value;
+  if (!L('em-progress')) setSel(20, document.getElementById('em-progress').value);
+  if (!L('em-status')) setSel(21, document.getElementById('em-status').value);
   var pSel = tds[20] ? tds[20].querySelector('.progress-sel') : null;
   if (pSel && typeof updateProgressColor==='function') updateProgressColor(pSel);
   var sSel = tds[21] ? tds[21].querySelector('.status-sel') : null;
@@ -2669,7 +2988,7 @@ async function loadMonthFilterOptions() {
   if (!sel) return;
   // Lightweight: only the submit_date column, for every row — no DOM rows are
   // built from this, so it stays cheap even as the customer table grows.
-  var rows = await sbSelectAll('customers', '?select=submit_date');
+  var rows = await sbSelectAll('v_customers', '?select=submit_date&deleted_at=is.null');
   var months = {};
   rows.forEach(function(r) {
     if (r.submit_date && r.submit_date.length >= 7) {
@@ -2701,7 +3020,7 @@ var _custSearchDebounce = null;
 // the browser. See the 2026-08-02/09-15 review report for why this changed.)
 function buildCustQuery(offset) {
   var keyword = ((document.getElementById('cust-search') || {}).value || '').trim();
-  var parts = ['order=customer_no.desc', 'limit=' + CUST_PAGE_SIZE, 'offset=' + offset];
+  var parts = ['deleted_at=is.null', 'order=customer_no.desc,id.desc', 'limit=' + CUST_PAGE_SIZE, 'offset=' + offset];
   if (keyword) {
     var esc = keyword.replace(/[,()*]/g, ' ').trim();
     if (esc) {
@@ -2724,15 +3043,19 @@ function buildCustQuery(offset) {
 }
 
 async function fetchCustPage(offset) {
+  // P0：读脱敏视图 v_customers（携带登录令牌）；失败红字提示
   var query = buildCustQuery(offset);
-  var r = await fetch(SB_URL + '/rest/v1/customers' + query, {
-    headers: Object.assign({}, SB_H, {'Prefer': 'count=exact'})
-  });
-  var rowsOut = r.ok ? await r.json() : [];
-  var total = 0;
-  var cr = r.headers.get('content-range'); // e.g. "0-99/2294"
-  if (cr && cr.indexOf('/') !== -1) total = parseInt(cr.split('/')[1], 10) || 0;
-  return {rows: rowsOut, total: total};
+  try {
+    var r = await sbFetch('/rest/v1/v_customers' + query, {headers: {'Prefer': 'count=exact'}});
+    var rowsOut = await xddReadJson(r);
+    var total = 0;
+    var cr = r.headers.get('content-range'); // e.g. "0-99/2294"
+    if (cr && cr.indexOf('/') !== -1) total = parseInt(cr.split('/')[1], 10) || 0;
+    return {rows: Array.isArray(rowsOut) ? rowsOut : [], total: total};
+  } catch (e) {
+    xddShowError('加载客户列表失败：' + xddErrorText(e));
+    return {rows: [], total: 0};
+  }
 }
 
 async function renderCustPage(p) {
@@ -2890,6 +3213,7 @@ function recalcBalance(tr) {
 function recalcProfit(tr) {
   const tds = tr.querySelectorAll('td');
   if (tds.length < 16) return;
+  if (!xddCanSeeCost()) { [13, 14, 15].forEach(function(i) { if (tds[i]) tds[i].textContent = '—'; }); return; } // P0：非 admin 不展示成本 / 分成 / 利润
   const parseNum = s => parseFloat((s || '').replace(/,/g, '')) || 0;
   const extra = parseNum(tds[8].textContent);  // Extra Fee
   const sell  = parseNum(tds[12].textContent); // 卖价
@@ -2902,6 +3226,7 @@ function recalcProfit(tr) {
 function syncCostFromProject(sel) {
   const projectName = sel.value;
   if (!projectName) return;
+  if (!xddCanSeeCost()) { if (typeof syncDashboard === 'function') syncDashboard(); return; } // P0：非 admin 不改本钱（INSERT 时由数据库按项目本钱自动带入）
   const proj = projectData.find(p => p.name === projectName);
   if (!proj) return;
   const tr = sel.closest('tr');
@@ -2932,7 +3257,7 @@ function openFinanceModal() {
   const modal = document.getElementById('finance-modal');
   modal.style.display = 'flex';
   // Set today's date
-  const today = new Date().toISOString().split('T')[0];
+  const today = xddTodayMYT();
   document.getElementById('fm-date').value = today;
   // Clear fields
   ['fm-cat','fm-desc','fm-amount','fm-pay','fm-person','fm-note','fm-status'].forEach(id => {
@@ -2963,18 +3288,19 @@ async function saveFinanceRecord() {
   const person = document.getElementById('fm-person').value.trim();
   const note = document.getElementById('fm-note').value.trim();
 
-  // Save to Supabase
-  const result = await sbInsert('finance', {
-    date, category: cat, description: desc,
+  // Save to Supabase（P0：前端生成 UUID + return=minimal；失败红字提示）
+  const rec = {
+    id: xddUuid(), date, category: cat, description: desc,
     amount: parseFloat(amount), payment: pay,
     person, note, status
-  });
-  if (!result || !result[0]) { alert('保存失败，请重试'); return; }
+  };
+  try { await sbInsert('finance', rec); }
+  catch (e) { xddShowError('财务记录保存失败（未写入数据库）：' + xddErrorText(e)); return; }
 
   // Add row to DOM (at top)
   const tbody = document.getElementById('finance-tbody');
   if (tbody) {
-    buildAndInsertFinanceRow(result[0], tbody, false);
+    buildAndInsertFinanceRow(rec, tbody, false);
     updateFinanceCount(tbody.querySelectorAll('tr').length);
   }
   closeFinanceModal();
@@ -3174,7 +3500,7 @@ async function refreshEmgPanel() {
   var badge = document.getElementById('emg-count-badge');
   var hCount = document.getElementById('emg-header-count');
   var toggleBtn = document.getElementById('emg-toggle-btn');
-  var emgRows = await sbSelectAll('customers', '?select=name,passport,note,progress&note=like.' + encodeURIComponent('[U]%'));
+  var emgRows = await sbSelectAll('v_customers', '?select=name,passport,note,progress&deleted_at=is.null&note=like.' + encodeURIComponent('[U]%'));
   if (badge) badge.textContent = emgRows.length;
   if (hCount) hCount.textContent = '(' + emgRows.length + '位)';
   if (toggleBtn) toggleBtn.style.display = emgRows.length > 0 ? 'flex' : 'none';
@@ -3232,7 +3558,7 @@ async function fetchAllMatchingForExport() {
   // Same filters as the on-screen list (search box + status/month/project),
   // but without the page limit — export always means "everything that matches".
   var keyword = ((document.getElementById('cust-search') || {}).value || '').trim();
-  var parts = ['order=customer_no.desc'];
+  var parts = ['deleted_at=is.null', 'order=customer_no.desc,id.desc'];
   if (keyword) {
     var esc = keyword.replace(/[,()*]/g, ' ').trim();
     if (esc) {
@@ -3244,7 +3570,7 @@ async function fetchAllMatchingForExport() {
   if (_custFilterProject) parts.push('project=eq.' + encodeURIComponent(_custFilterProject));
   if (_custFilterStatus === '待递交') parts.push('progress=eq.' + encodeURIComponent('待递交'));
   else if (_custFilterStatus !== '全部') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
-  var rows = await sbSelectAll('customers', '?' + parts.join('&'));
+  var rows = await sbSelectAllStrict('v_customers', '?' + parts.join('&')); // 失败即抛出 → 不导出残缺数据
   var total = rows.length;
   return rows.map(function(r, i) {
     var price = parseFloat(r.price) || 0;
@@ -3277,7 +3603,8 @@ async function fetchAllMatchingForExport() {
 }
 
 async function downloadCSV() {
-  var rows = await fetchAllMatchingForExport();
+  var rows = await xddExportWithAudit(); // P0：仅 admin；先 rpc('log_export') 成功才下载
+  if (!rows) return;
   var lines = [HEADERS.join(',')];
   rows.forEach(function(row) {
     lines.push(row.map(function(v) {
@@ -3287,12 +3614,13 @@ async function downloadCSV() {
   var blob = new Blob(['﻿' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = '客户数据_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.download = '客户数据_' + xddTodayMYT() + '.csv';
   a.click();
 }
 
 async function downloadExcel() {
-  var rows = await fetchAllMatchingForExport();
+  var rows = await xddExportWithAudit(); // P0：仅 admin；先 rpc('log_export') 成功才下载
+  if (!rows) return;
   var html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body><table>';
   html += '<tr>' + HEADERS.map(function(h){ return '<th style="background:#1e3a5f;color:#fff;font-weight:bold;">' + h + '</th>'; }).join('') + '</tr>';
   rows.forEach(function(row) {
@@ -3302,7 +3630,7 @@ async function downloadExcel() {
   var blob = new Blob([html], {type: 'application/vnd.ms-excel;charset=utf-8'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = '客户数据_' + new Date().toISOString().slice(0,10) + '.xls';
+  a.download = '客户数据_' + xddTodayMYT() + '.xls';
   a.click();
 }
 // ─────────────────────────────────────────────────────────────
@@ -3312,6 +3640,7 @@ async function downloadExcel() {
 // both correct under pagination and cheaper than before (only matching rows are
 // fetched, not the whole table).
 async function updateBonusMonth(val) {
+  if (!xddCanSeeCost()) return; // P0：奖金池基于利润，仅 admin
   var parts = val.split('-');
   var y = parts[0], m = parts[1];
   var lbl = document.getElementById('bonus-month-label');
@@ -3319,7 +3648,7 @@ async function updateBonusMonth(val) {
   if (lbl) lbl.textContent = y + '年' + m + '月 已完成订单利润 × 10%';
   var ym = y + '-' + m;
   var query = '?select=price,cost&status=eq.' + encodeURIComponent('已完成') + '&submit_date=like.' + encodeURIComponent(ym + '%');
-  var rows = await sbSelectAll('customers', query);
+  var rows = await sbSelectAll('v_customers', query + '&deleted_at=is.null');
   var totalProfit = 0;
   rows.forEach(function(r) {
     totalProfit += (parseFloat(r.price)||0) - (parseFloat(r.cost)||0);
@@ -3327,12 +3656,13 @@ async function updateBonusMonth(val) {
   var bonus = Math.round(totalProfit * 0.1);
   if (amt) amt.textContent = bonus.toLocaleString();
 }
-(function() {
+// P0：改为登录后由 xddBootData() 调用（未登录前不查询）
+function xddInitBonusPicker() {
   var now = new Date();
-  var val = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  var val = xddTodayMYT(now).slice(0, 7);
   var p = document.getElementById('bonus-month-picker');
   if (p) { p.value = val; updateBonusMonth(val); }
-})();
+}
 </script>
 
 <script>
@@ -3341,60 +3671,108 @@ async function updateBonusMonth(val) {
   // Supabase mode: no localStorage migration needed
 })();
 
-var ADMIN_PW = 'Adam333';
-var AGENT_PW = 'daili888'; // agents use this
-var STAFF_PW = 'staff888'; // staff claim use this
-
-function doLogin() {
-  var pw = (document.getElementById('login-pw').value || '').trim();
+// ===== P0 登录门禁（Supabase Auth）=====
+// 旧版前端硬编码口令（管理员 / 代理 / 员工报销）与 sessionStorage 角色判断已全部移除；
+// 角色只以数据库 public.user_roles 为准（方案 C + V1.3），前端隐藏仅为体验层，真正拦截在 RLS / 列级授权 / 写守卫触发器。
+function xddLoginError(msg) {
   var err = document.getElementById('login-error');
-  if (pw === ADMIN_PW) {
-    sessionStorage.setItem('xdd_role', 'admin');
-    applyRole('admin');
-  } else if (pw === AGENT_PW) {
-    sessionStorage.setItem('xdd_role', 'agent');
-    applyRole('agent');
-  } else {
-    if (err) { err.style.display = 'block'; setTimeout(function(){ err.style.display = 'none'; }, 3000); }
-    document.getElementById('login-pw').value = '';
-  }
+  if (!err) return;
+  err.textContent = msg ? ('❌ ' + msg) : '';
+  err.style.display = msg ? 'block' : 'none';
 }
-
-
-function applyRole(role) {
+function xddShowLoginOverlay() {
+  var overlay = document.getElementById('login-overlay');
+  if (overlay) overlay.style.display = 'flex';
+}
+function xddApplyRoleUI() {
+  var b = document.body;
+  ['xdd-authed', 'xdd-role-admin', 'xdd-role-staff', 'xdd-role-assistant_service', 'xdd-owner', 'xdd-no-cost'].forEach(function(c) { b.classList.remove(c); });
+  b.classList.add('xdd-authed');
+  b.classList.add('xdd-role-' + xddRole.role);
+  if (xddIsOwner()) b.classList.add('xdd-owner');
+  if (!xddCanSeeCost()) b.classList.add('xdd-no-cost');
+  var tag = document.getElementById('role-tag');
+  if (tag) {
+    tag.textContent = '';
+    var who = document.createElement('span'); who.className = 'xdd-user-name';
+    who.textContent = (xddRole.display_name || '') + (xddRole.email ? ' · ' + xddRole.email : '');
+    var badge = document.createElement('span');
+    badge.className = 'xdd-role-badge ' + (xddIsOwner() ? 'xdd-badge-owner' : 'xdd-badge-' + xddRole.role);
+    badge.textContent = xddRoleLabel();
+    tag.appendChild(who); tag.appendChild(badge);
+  }
+  var logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) { logoutBtn.style.display = 'inline-block'; logoutBtn.textContent = '退出登录'; }
+  if (typeof renderColVisChecks === 'function') renderColVisChecks();
+  if (typeof applyColVis === 'function') applyColVis();
+}
+async function xddBootData() {
+  if (_xddBooted) return;
+  _xddBooted = true;
+  await loadProjectsFromSupabase();
+  xddPopulateProjFilter();
+  await loadCustomersFromSupabase();
+  if (xddCanSeeCost() && typeof xddInitBonusPicker === 'function') xddInitBonusPicker();
+}
+async function xddEnterApp() {
+  xddApplyRoleUI();
   var overlay = document.getElementById('login-overlay');
   if (overlay) overlay.style.display = 'none';
-  var logoutBtn = document.getElementById('logout-btn');
-  if (logoutBtn) logoutBtn.style.display = 'inline-block';
-  var roleTag = document.getElementById('role-tag');
-  if (role === 'agent') {
-    if (roleTag) roleTag.textContent = '代理';
-    document.querySelectorAll('.nav-item').forEach(function(item) {
-      var label = item.querySelector('.nav-label');
-      var txt = label ? label.textContent.trim() : '';
-      item.style.display = (txt === '新增' || item.id === 'nav-claim-side') ? '' : 'none';
-    });
-    document.querySelectorAll('.bnav-item').forEach(function(item) {
-      item.style.display = item.id === 'nav-claim-bottom' ? '' : 'none';
-    });
-    if (typeof showPage === 'function') showPage('addcustomer');
-    var banner = document.querySelector('.announce-bar');
-    if (banner) banner.style.display = 'none';
-  } else {
-    if (roleTag) roleTag.textContent = '管理员 ▾';
-    if (typeof showPage === 'function') showPage('dashboard');
-  }
+  var pw = document.getElementById('login-pw'); if (pw) pw.value = '';
+  xddLoginError('');
+  if (typeof showPage === 'function') showPage(xddRole.role === 'assistant_service' ? 'addcustomer' : 'dashboard', null);
+  await xddBootData();
 }
-
-function doLogout() {
-  sessionStorage.removeItem('xdd_role');
+async function xddDoLogin() {
+  var emailEl = document.getElementById('login-email'), pwEl = document.getElementById('login-pw');
+  var email = ((emailEl && emailEl.value) || '').trim(), pw = (pwEl && pwEl.value) || '';
+  xddLoginError('');
+  if (!email || !pw) { xddLoginError('请输入邮箱和密码'); return; }
+  if (!xddKeyConfigured()) { xddLoginError('系统未配置 Supabase publishable key（部署配置缺失），请联系管理员'); return; }
+  var btn = document.getElementById('login-btn');
+  if (btn) { btn.disabled = true; btn.textContent = '登录中…'; }
+  try {
+    await xddSignIn(email, pw);
+    await xddLoadRole();
+  } catch (e) {
+    var msg = xddErrorText(e);
+    if (xddSession) { await xddSignOutRemote(); xddSaveSession(null); }
+    xddRole = null;
+    xddLoginError(msg);
+    if (btn) { btn.disabled = false; btn.textContent = '登录'; }
+    return;
+  }
+  if (btn) { btn.disabled = false; btn.textContent = '登录'; }
+  await xddEnterApp();
+}
+async function doLogout() {
+  await xddSignOutRemote();
+  xddSaveSession(null);
+  xddRole = null;
   location.reload();
 }
+async function xddAuthInit() {
+  var reason = null;
+  try { reason = sessionStorage.getItem('xdd_logout_reason'); sessionStorage.removeItem('xdd_logout_reason'); } catch (e) {}
+  xddShowLoginOverlay();
+  if (reason) xddLoginError(reason);
+  if (!xddKeyConfigured()) { xddLoginError('系统未配置 Supabase publishable key（部署配置缺失），请联系管理员'); return; }
+  var s = xddLoadSession();
+  if (!s) return;                       // 未登录：不发起任何数据请求
+  xddSession = s;
+  try {
+    await xddEnsureFreshToken();
+    await xddLoadRole();
+  } catch (e) {
+    xddSaveSession(null); xddRole = null;
+    xddLoginError(xddErrorText(e));
+    return;
+  }
+  await xddEnterApp();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function() { xddAuthInit(); });
+else xddAuthInit();
 
-(function() {
-  var pw = document.getElementById('login-pw');
-  if (pw) pw.addEventListener('keydown', function(e) { if (e.key === 'Enter') doLogin(); });
-})();
 
 // ===== LOAD SAVED CUSTOMERS FROM LOCALSTORAGE =====
 
@@ -3576,8 +3954,9 @@ function syncDashboardFromData(rowsIn) {
 // is what replaced scanning #cust-tbody (which only holds one page now).
 var DASH_STAT_COLS = 'submit_date,visa_date,progress,status,price,cost,deposit,extra_fee,cost_type,project';
 async function loadDashboardStatsFromSupabase() {
-  var rows = await sbSelectAll('customers', '?select=' + DASH_STAT_COLS);
+  var rows = await sbSelectAll('v_customers', '?select=' + DASH_STAT_COLS + '&deleted_at=is.null');
   syncDashboardFromData(rows);
+  if (!xddCanSeeCost()) ['dash-today-profit-rm','dash-today-profit-rmb','dash-month-profit-rm','dash-month-profit-rmb','dash-perf-profit','dash-perf-profit-rmb','dash-month-revenue-rm','dash-month-revenue-rmb','dash-perf-revenue','dash-perf-revenue-rmb','bonus-amount'].forEach(function(id) { safeSetText(id, '—'); });
 }
 
 // syncDashboard() is called from many places after a row is edited (price,
@@ -3619,6 +3998,7 @@ function buildAndInsertCustRow(d, tbody) {
   var isUrgent = d.note && d.note.startsWith('[U]');
   var tr = document.createElement('tr');
   tr.dataset.sbId = d.id || '';
+  tr._xddOrig = xddPickCustFields(d); // P0：原始快照，用于「只提交变更字段」
   tr.dataset.note = isUrgent ? d.note.slice(3) : (d.note || '');
   if (isCompleted) tr.classList.add('row-done');
   if (isUrgent) tr.classList.add('emg-row');
@@ -3671,6 +4051,7 @@ function buildAndInsertCustRow(d, tbody) {
   }
   if (typeof recalcProfit === 'function') recalcProfit(tr);
   if (typeof recalcBalance === 'function') recalcBalance(tr);
+  xddApplyRowPermissions(tr); // P0：按角色锁定 / 隐藏
 }
 
 function renumberRows() {
@@ -3727,19 +4108,31 @@ window.saveFullRowToStorage = function(tr) {
     status:      statSel ? statSel.value : '未完成',
     note:        (tr.querySelector('.emg-btn') && tr.querySelector('.emg-btn').classList.contains('active') ? '[U]' : '') + (tr.dataset.note || '')
   };
-  return sbUpdate('customers', sbId, data);
+  // P0：只提交变更字段 + 按角色剔除受限列（staff：price/extra_fee/deposit/cost_type/cost/share_profit；
+  //     assistant_service：仅 progress/status/note）；return=minimal 防 42501；失败红字提示
+  var f = xddFilterCustomerUpdate(xddDiffFields(tr._xddOrig, data));
+  var blocked = f.dropped.filter(function(k) { return XDD_SYSTEM_COLS.indexOf(k) === -1; });
+  if (blocked.length) xddShowError('当前角色无权修改：' + blocked.join(', ') + '（已忽略，未提交）');
+  if (!Object.keys(f.payload).length) return Promise.resolve(true);
+  return sbUpdate('customers', sbId, f.payload).then(function(ok) {
+    if (ok) tr._xddOrig = Object.assign({}, tr._xddOrig || {}, f.payload);
+    return ok;
+  });
 };
 
-// ── Delete customer row ──
-function deleteCustomerRow(btn) {
-  if (!confirm('确定要删除这个客户吗？')) return;
+// ── Delete customer row（P0：仅 admin 软删除 + 必填删除原因；成功后才移除行；禁止 HTTP DELETE）──
+async function deleteCustomerRow(btn) {
+  if (!xddCanDelete()) { xddShowError('仅管理员可删除客户'); return; }
   var tr = btn.closest('tr');
   if (!tr) return;
   var sbId = tr.dataset.sbId || tr.dataset.custId;
+  if (!sbId || sbId.startsWith('cust_')) { xddShowError('该记录尚未保存到数据库，无法删除'); return; }
+  var nm = tr.cells && tr.cells[1] ? tr.cells[1].textContent.trim() : '';
+  var reason = await xddAskDeleteReason('删除客户' + (nm ? '：' + nm : ''));
+  if (!reason) return;
+  try { await sbSoftDelete('customers', sbId, reason); }
+  catch (e) { xddShowError('删除客户失败：' + xddErrorText(e)); return; }
   tr.remove();
-  if (sbId && !sbId.startsWith('cust_')) {
-    sbDelete('customers', sbId);
-  }
   renumberRows();
   if (typeof syncDashboard === 'function') syncDashboard();
 }

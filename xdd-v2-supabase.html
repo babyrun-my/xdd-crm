@@ -510,6 +510,14 @@
   }
   .bnav-center .bnav-icon { font-size: 22px; }
 
+  /* Pending + payment (+ bonus) — desktop stays 2 columns; phones stack */
+  .dash-pending-pay {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin-bottom: 16px;
+  }
+
   /* ── TOOLTIP / DEMO LABEL ── */
   .demo-bar {
     display: none;
@@ -537,12 +545,40 @@
   @media(max-width:768px) {
     .sidebar { display: none; }
     .main { margin-left: 0; padding: 16px 12px 90px; }
-    .bottom-nav { display: flex; }
+    .bottom-nav {
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: space-between;
+      gap: 0;
+      padding: 4px 2px calc(4px + env(safe-area-inset-bottom, 0px));
+    }
+    .bnav-item {
+      min-width: 0;
+      flex: 1 1 0;
+      font-size: 10px;
+      gap: 1px;
+      padding: 2px 0;
+      line-height: 1.15;
+      text-align: center;
+    }
+    .bnav-icon { font-size: 16px; }
+    .bnav-center {
+      width: 42px; height: 42px; margin-top: -14px; flex: 0 0 42px; font-size: 8px;
+    }
+    .bnav-center .bnav-icon { font-size: 18px; }
     .stats-grid { grid-template-columns: repeat(2,1fr); }
     .stats-grid-5 { grid-template-columns: repeat(2,1fr); }
     .expire-grid { grid-template-columns: 1fr; }
     .proj-grid { grid-template-columns: repeat(2,1fr); }
+    .dash-pending-pay { grid-template-columns: 1fr; }
+    .dash-pending-pay > .section-card { margin-bottom: 0; }
     .topbar .logo-text { font-size: 12px; }
+  }
+  @media(max-width:420px) {
+    .bnav-item { font-size: 9px; }
+    .bnav-icon { font-size: 15px; }
+    .bnav-center { width: 40px; height: 40px; margin-top: -12px; flex: 0 0 40px; }
+    .main { padding-bottom: 96px; }
   }
 
   /* ===== LOGIN OVERLAY（P0 登录版：黑 / 白 / 金）===== */
@@ -606,7 +642,14 @@
     background: #FEF2F2; color: #B91C1C; border: 2px solid #DC2626; border-radius: 10px;
     padding: 10px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.25);
   }
-  #xdd-error-banner button { background: none; border: none; color: #B91C1C; font-size: 16px; cursor: pointer; font-weight: 800; }
+  #xdd-error-banner .xdd-err-text { flex: 1; line-height: 1.45; }
+  #xdd-error-banner .xdd-err-close { background: none; border: none; color: #B91C1C; font-size: 16px; cursor: pointer; font-weight: 800; padding: 0 2px; }
+  #xdd-error-banner .xdd-err-retry {
+    background: #B91C1C; color: #fff; border: none; border-radius: 8px;
+    padding: 5px 10px; font-size: 13px; font-weight: 800; cursor: pointer;
+    white-space: nowrap; flex: none; font-family: inherit;
+  }
+  #xdd-error-banner .xdd-err-retry:hover { background: #991B1B; }
 
   /* ===== P0：方案 C 角色分级 UI（!important：localStorage.xdd_hidden_cols / 手动显示列无法绕过）===== */
   body:not(.xdd-role-admin) .xdd-admin-only { display: none !important; }
@@ -741,7 +784,7 @@
       <!-- Month picker -->
       <div style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:12px;gap:8px;">
         <span style="font-size:13px;color:rgba(255,255,255,0.6);font-weight:600;">查看月份：</span>
-        <input type="month" id="dash-month-picker"
+        <input type="month" id="dash-month-picker" autocomplete="off"
           style="border:1.5px solid rgba(255,255,255,0.25);border-radius:8px;padding:5px 12px;font-size:13px;font-weight:600;color:#fff;background:rgba(255,255,255,0.1);cursor:pointer;outline:none;font-family:inherit;"
           onchange="syncDashboard()">
       </div>
@@ -755,7 +798,7 @@
         <div class="stat-card">
           <div class="stat-card-top"><span class="stat-icon">📄</span><span class="stat-label">今日多少单</span></div>
           <div class="stat-value"><span id="dash-today-orders">0</span> <span style="font-size:14px;font-weight:500">单</span></div>
-          <div class="stat-compare">较昨日 <span class="up">↑ 4 单</span></div>
+          <div class="stat-compare">较昨日 <span id="dash-today-diff">—</span></div>
         </div>
         <div class="stat-card xdd-cost-only">
           <div class="stat-card-top"><span class="stat-icon">🔔</span><span class="stat-label">今日利润</span></div>
@@ -783,7 +826,7 @@
       </div>
 
       <!-- Pending + Payment row -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px;">
+      <div class="dash-pending-pay">
         <div class="section-card">
           <div class="section-title"><span class="icon dora-sm-icon"></span> 待处理</div>
           <div class="pending-grid">
@@ -822,7 +865,7 @@
         <div class="section-card xdd-cost-only" style="border:2px solid #F59E0B;background:linear-gradient(135deg,#FFFBEB,#FEF3C7);">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div class="section-title" style="color:#92400E;margin-bottom:0;"><span style="margin-right:6px;">🎁</span> 奖金池</div>
-            <input type="month" id="bonus-month-picker"
+            <input type="month" id="bonus-month-picker" autocomplete="off"
               style="border:1.5px solid #F59E0B;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;color:#92400E;background:#FFFBEB;cursor:pointer;outline:none;font-family:inherit;"
               onchange="updateBonusMonth(this.value)">
           </div>
@@ -833,6 +876,10 @@
               <div style="display:flex;align-items:baseline;gap:6px;margin-top:4px;">
                 <span style="font-size:13px;color:#92400E;font-weight:600;">MYR</span>
                 <span id="bonus-amount" style="font-size:30px;font-weight:800;color:#92400E;">0</span>
+              </div>
+              <div style="display:flex;align-items:baseline;gap:6px;margin-top:2px;">
+                <span style="font-size:12px;color:#B45309;font-weight:700;">RMB</span>
+                <span id="bonus-amount-rmb" style="font-size:16px;font-weight:800;color:#B45309;">0</span>
               </div>
             </div>
           </div>
@@ -1299,6 +1346,8 @@
   <div class="bnav-item active" onclick="showPage('dashboard',this)"><div class="bnav-icon">🏠</div><div>首页</div></div>
   <div class="bnav-item" onclick="showPage('customers',this)"><div class="bnav-icon">👥</div><div>客户</div></div>
   <div class="bnav-center" onclick="showPage('addcustomer',null)"><div class="bnav-icon">➕</div><div>新增</div></div>
+  <div class="bnav-item xdd-admin-only" onclick="showPage('projects', this)"><div class="bnav-icon">📋</div><div>项目</div></div>
+  <div class="bnav-item xdd-admin-only" onclick="showPage('finance', this)"><div class="bnav-icon">📊</div><div>财务</div></div>
   <div class="bnav-item" onclick="showPage('workorder',this)"><div class="bnav-icon">📝</div><div>工单</div></div>
   <div class="bnav-item" onclick="showPage('archive',this)"><div class="bnav-icon">🗂</div><div>归档</div></div>
   <div class="bnav-item" id="nav-claim-bottom" onclick="openClaimAccess(this)"><div class="bnav-icon">📝</div><div>申请报销</div></div>
@@ -1372,18 +1421,34 @@ function xddUuid() {
 function xddKeyConfigured() { return !!SB_KEY && SB_KEY !== SB_KEY_PLACEHOLDER; }
 
 // ── 统一红字报错（严禁静默失败）──
-function xddShowError(msg) {
+function xddShowError(msg, opts) {
+  opts = opts || {};
   var el = document.getElementById('xdd-error-banner');
   if (!el) {
     el = document.createElement('div'); el.id = 'xdd-error-banner'; el.setAttribute('role', 'alert');
     var txt = document.createElement('span'); txt.className = 'xdd-err-text'; el.appendChild(txt);
-    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = '关闭';
+    var retry = document.createElement('button'); retry.type = 'button'; retry.className = 'xdd-err-retry'; retry.textContent = '点击重试'; retry.style.display = 'none'; el.appendChild(retry);
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'xdd-err-close'; x.textContent = '✕'; x.title = '关闭';
     x.onclick = function() { el.style.display = 'none'; }; el.appendChild(x);
     document.body.appendChild(el);
   }
+  var retryBtn = el.querySelector('.xdd-err-retry');
+  if (!retryBtn) {
+    retryBtn = document.createElement('button'); retryBtn.type = 'button'; retryBtn.className = 'xdd-err-retry'; retryBtn.textContent = '点击重试';
+    var closeBtn = el.querySelector('.xdd-err-close');
+    if (closeBtn) el.insertBefore(retryBtn, closeBtn); else el.appendChild(retryBtn);
+  }
   el.querySelector('.xdd-err-text').textContent = '❌ ' + msg;
+  if (typeof opts.retry === 'function') {
+    retryBtn.style.display = 'inline-block';
+    retryBtn.onclick = function() { el.style.display = 'none'; try { opts.retry(); } catch (err) {} };
+    clearTimeout(el._t);
+  } else {
+    retryBtn.style.display = 'none';
+    retryBtn.onclick = null;
+    clearTimeout(el._t); el._t = setTimeout(function() { el.style.display = 'none'; }, 12000);
+  }
   el.style.display = 'flex';
-  clearTimeout(el._t); el._t = setTimeout(function() { el.style.display = 'none'; }, 12000);
   try { console.error('[XDD] ' + msg); } catch (e) {}
 }
 function xddMakeError(status, body, fallback) {
@@ -1465,15 +1530,42 @@ function xddForceLogout(msg) {
 }
 
 // ── PostgREST 统一请求：Authorization 一律为「登录用户 access_token」，apikey 为 publishable key ──
+var XDD_FETCH_TIMEOUT_MS = 20000;
+var XDD_READ_BACKOFF_MS = [600, 1500];
+function xddSleep(ms) { return new Promise(function(resolve) { setTimeout(resolve, ms); }); }
+// 只重试幂等读：GET，以及只读 RPC get_dashboard_summary。表上的 POST/PATCH/DELETE 绝不盲重试。
+function xddIsSafeRead(path, method) {
+  var m = String(method || 'GET').toUpperCase();
+  if (m === 'GET') return true;
+  return m === 'POST' && String(path || '').indexOf('/rpc/get_dashboard_summary') !== -1;
+}
+function xddIsTransientFailure(status, name) {
+  if (status === 0 || status === 502 || status === 503 || status === 504 || status === 429) return true;
+  return name === 'AbortError' || name === 'TypeError';
+}
 async function sbFetch(path, opts, _retried) {
   opts = opts || {};
   if (!xddSession) { if (!opts.noForceLogout) xddForceLogout('请先登录'); throw xddMakeError(401, null, '未登录'); }
   try { await xddEnsureFreshToken(); }
   catch (e) { if (!opts.noForceLogout) xddForceLogout('登录已过期，请重新登录'); throw xddMakeError(401, null, '登录已过期'); }
+  var method = opts.method || 'GET';
+  var netTry = opts._netTry || 0;
   var headers = Object.assign({'apikey': SB_KEY, 'Authorization': 'Bearer ' + xddSession.access_token, 'Content-Type': 'application/json'}, opts.headers || {});
+  var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, XDD_FETCH_TIMEOUT_MS) : null;
   var r;
-  try { r = await fetch(SB_URL + path, {method: opts.method || 'GET', headers: headers, body: opts.body}); }
-  catch (e) { throw xddMakeError(0, null, '网络错误'); }
+  try {
+    r = await fetch(SB_URL + path, {method: method, headers: headers, body: opts.body, signal: ctrl ? ctrl.signal : undefined});
+  } catch (e) {
+    if (timer) clearTimeout(timer);
+    var name = (e && e.name) || 'TypeError';
+    if (xddIsSafeRead(path, method) && netTry < XDD_READ_BACKOFF_MS.length && xddIsTransientFailure(0, name)) {
+      await xddSleep(XDD_READ_BACKOFF_MS[netTry]);
+      return sbFetch(path, Object.assign({}, opts, {_netTry: netTry + 1}), _retried);
+    }
+    throw xddMakeError(0, null, '网络错误');
+  }
+  if (timer) clearTimeout(timer);
   if (r.status === 401) {
     var b401 = await xddReadJson(r);
     if (!_retried) {
@@ -1484,7 +1576,14 @@ async function sbFetch(path, opts, _retried) {
     if (!opts.noForceLogout) xddForceLogout('登录已过期，请重新登录');
     throw xddMakeError(401, b401, '登录已过期');
   }
-  if (!r.ok) { var body = await xddReadJson(r); throw xddMakeError(r.status, body, '请求失败（HTTP ' + r.status + '）'); }
+  if (!r.ok) {
+    var body = await xddReadJson(r);
+    if (xddIsSafeRead(path, method) && netTry < XDD_READ_BACKOFF_MS.length && xddIsTransientFailure(r.status, '')) {
+      await xddSleep(XDD_READ_BACKOFF_MS[netTry]);
+      return sbFetch(path, Object.assign({}, opts, {_netTry: netTry + 1}), _retried);
+    }
+    throw xddMakeError(r.status, body, '请求失败（HTTP ' + r.status + '）');
+  }
   return r;
 }
 function xddWithParam(query, kv) { query = query || ''; return query + (query.indexOf('?') === -1 ? '?' : '&') + kv; }
@@ -1494,9 +1593,25 @@ async function sbSelectStrict(table, query) {
   var j = await xddReadJson(r);
   return Array.isArray(j) ? j : [];
 }
+// 读失败时的「点击重试」重新加载对应页面。仪表盘本身不再吃 sbSelect 的 []。
+function xddRetryRead(table) {
+  if (table === 'v_projects' || table === 'projects') {
+    if (typeof loadProjectsFromSupabase === 'function') return loadProjectsFromSupabase();
+  } else if (table === 'finance') {
+    if (typeof loadFinanceFromSupabase === 'function') return loadFinanceFromSupabase();
+  } else if (table === 'claims') {
+    if (typeof loadClaims === 'function') return loadClaims();
+  } else if ((table === 'v_customers' || table === 'customers') && typeof loadCustomersFromSupabase === 'function') {
+    return loadCustomersFromSupabase();
+  }
+  if (typeof loadDashboardStatsFromSupabase === 'function') return loadDashboardStatsFromSupabase();
+}
 async function sbSelect(table, query='') {
   try { return await sbSelectStrict(table, query); }
-  catch (e) { xddShowError('读取 ' + table + ' 失败：' + xddErrorText(e)); return []; }
+  catch (e) {
+    xddShowError('读取 ' + table + ' 失败：' + xddErrorText(e), {retry: function() { xddRetryRead(table); }});
+    return []; // 仅供列表降级。禁止把这个 [] 写进仪表盘（那会把每张卡刷成 0）。
+  }
 }
 // 全量分页：确定性排序 + 单页 ≤ 1000 + count=exact 校验总数，绝不静默截断（max-rows ≤ 1000 下 5,542+ 行完整加载）
 async function sbSelectAllStrict(table, query='') {
@@ -1522,7 +1637,10 @@ async function sbSelectAllStrict(table, query='') {
 }
 async function sbSelectAll(table, query='') {
   try { return await sbSelectAllStrict(table, query); }
-  catch (e) { xddShowError('读取 ' + table + ' 失败：' + xddErrorText(e)); return []; }
+  catch (e) {
+    xddShowError('读取 ' + table + ' 失败：' + xddErrorText(e), {retry: function() { xddRetryRead(table); }});
+    return []; // 仅供列表降级。禁止把这个 [] 写进仪表盘（那会把每张卡刷成 0）。
+  }
 }
 // INSERT：前端生成 UUID + Prefer: return=minimal（不触发 RETURNING *，staff 不会碰到 cost / share_profit 列级权限 → 防 42501）
 async function sbInsert(table, data) {
@@ -2983,26 +3101,13 @@ function printReceipt() {
 }
 
 
-async function loadMonthFilterOptions() {
-  var sel = document.getElementById('month-filter-sel');
-  if (!sel) return;
-  // Lightweight: only the submit_date column, for every row — no DOM rows are
-  // built from this, so it stays cheap even as the customer table grows.
-  var rows = await sbSelectAll('v_customers', '?select=submit_date&deleted_at=is.null');
-  var months = {};
-  rows.forEach(function(r) {
-    if (r.submit_date && r.submit_date.length >= 7) {
-      months[r.submit_date.slice(0, 7)] = true;
-    }
-  });
-  var sorted = Object.keys(months).sort().reverse();
-  var keepVal = sel.value;
-  sel.innerHTML = '<option value="">月份</option>' + sorted.map(function(ym) {
-    var parts = ym.split('-');
-    var label = parts[0] + '年' + parseInt(parts[1]) + '月';
-    return '<option value="' + ym + '">' + label + '</option>';
-  }).join('');
-  sel.value = keepVal;
+function loadMonthFilterOptions() {
+  // 月份下拉来自 get_dashboard_summary.months，不再对 v_customers 做 6 页全表扫描。
+  if (typeof xddFillMonthFilter === 'function' && typeof _dashSummary !== 'undefined' && _dashSummary && Array.isArray(_dashSummary.months)) {
+    xddFillMonthFilter(_dashSummary.months);
+    return;
+  }
+  if (typeof loadDashboardStatsFromSupabase === 'function') return loadDashboardStatsFromSupabase();
 }
 
 var _custFilterStatus = '全部';
@@ -3639,29 +3744,15 @@ async function downloadExcel() {
 // month; now queries Supabase directly for just that month + status, which is
 // both correct under pagination and cheaper than before (only matching rows are
 // fetched, not the whole table).
-async function updateBonusMonth(val) {
-  if (!xddCanSeeCost()) return; // P0：奖金池基于利润，仅 admin
-  var parts = val.split('-');
-  var y = parts[0], m = parts[1];
-  var lbl = document.getElementById('bonus-month-label');
-  var amt = document.getElementById('bonus-amount');
-  if (lbl) lbl.textContent = y + '年' + m + '月 已完成订单利润 × 10%';
-  var ym = y + '-' + m;
-  var query = '?select=price,cost&status=eq.' + encodeURIComponent('已完成') + '&submit_date=like.' + encodeURIComponent(ym + '%');
-  var rows = await sbSelectAll('v_customers', query + '&deleted_at=is.null');
-  var totalProfit = 0;
-  rows.forEach(function(r) {
-    totalProfit += (parseFloat(r.price)||0) - (parseFloat(r.cost)||0);
-  });
-  var bonus = Math.round(totalProfit * 0.1);
-  if (amt) amt.textContent = bonus.toLocaleString();
+function updateBonusMonth(val) {
+  // 奖金池随 get_dashboard_summary 的 p_bonus_month 一起返回，不再单独扫 v_customers。
+  if (typeof xddSetMonthInput === 'function' && /^\d{4}-\d{2}$/.test(String(val || ''))) xddSetMonthInput('bonus-month-picker', val);
+  if (typeof syncDashboard === 'function') syncDashboard();
 }
-// P0：改为登录后由 xddBootData() 调用（未登录前不查询）
+// P0：登录后只把选择器拨到当月 MYT，不另发请求（汇总 RPC 已带 bonus_pool_*）。
 function xddInitBonusPicker() {
-  var now = new Date();
-  var val = xddTodayMYT(now).slice(0, 7);
   var p = document.getElementById('bonus-month-picker');
-  if (p) { p.value = val; updateBonusMonth(val); }
+  if (p && !/^\d{4}-\d{2}$/.test(p.value || '')) p.value = xddTodayMYT().slice(0, 7);
 }
 </script>
 
@@ -3720,6 +3811,8 @@ async function xddEnterApp() {
   if (overlay) overlay.style.display = 'none';
   var pw = document.getElementById('login-pw'); if (pw) pw.value = '';
   xddLoginError('');
+  if (typeof xddPinMonthPickersToToday === 'function') xddPinMonthPickersToToday();
+  if (typeof xddArmMonthPickerGuard === 'function') xddArmMonthPickerGuard();
   if (typeof showPage === 'function') showPage(xddRole.role === 'assistant_service' ? 'addcustomer' : 'dashboard', null);
   await xddBootData();
 }
@@ -3776,198 +3869,240 @@ else xddAuthInit();
 
 // ===== LOAD SAVED CUSTOMERS FROM LOCALSTORAGE =====
 
-// ===== SYNC DASHBOARD =====
-function syncDashboardFromData(rowsIn) {
-  var now = new Date();
-  var nowYear = now.getFullYear();
-  var nowMonth = now.getMonth();
-  var thisDate = now.getDate();
-  var todayStr = nowYear + '-' + String(nowMonth+1).padStart(2,'0') + '-' + String(thisDate).padStart(2,'0');
-  var today = new Date(nowYear, nowMonth, thisDate); // local midnight, no UTC shift
-
-  var dashPicker = document.getElementById('dash-month-picker');
-  if (dashPicker && !dashPicker.value) {
-    dashPicker.value = nowYear + '-' + String(nowMonth+1).padStart(2,'0');
-  }
-  var thisYear = nowYear;
-  var thisMonth = nowMonth;
-  if (dashPicker && dashPicker.value) {
-    var dp = dashPicker.value.split('-');
-    thisYear = parseInt(dp[0]);
-    thisMonth = parseInt(dp[1]) - 1;
-  }
-
-  var weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
-  var dateEl = document.getElementById('dash-today-date');
-  if (dateEl) dateEl.textContent = todayStr;
-  var wdEl = document.getElementById('dash-today-weekday');
-  if (wdEl) wdEl.textContent = weekdays[today.getDay()];
-
-  var monthNames = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
-  var monthLabel = thisYear + '年 ' + monthNames[thisMonth];
-  ['dash-month-label','dash-month-revenue-label','dash-month-profit-label'].forEach(function(id){
-    var el = document.getElementById(id);
-    if (el) el.textContent = monthLabel + ' 数据';
-  });
-
-  var rows = rowsIn || [];
-  if (!rows.length) {
-    ['dash-today-orders','dash-today-profit-rm','dash-today-profit-rmb','dash-month-customers','dash-month-revenue-rm','dash-month-revenue-rmb','dash-month-profit-rm','dash-month-profit-rmb',
-     'dash-pending-submit','dash-pending-docs','dash-payment-due','dash-expire-30','dash-expire-60','dash-expire-90'].forEach(function(id){
-      var el = document.getElementById(id);
-      if (el) el.textContent = '0';
-    });
-    return;
-  }
-
-  var totalRows = rows.length;
-  var todayOrders = 0, todayProfit = 0;
-  var todayProfitRM = 0, todayProfitRMB = 0;
-  var monthCustomers = 0, monthRevenue = 0, monthProfit = 0;
-  var monthRevenueRM = 0, monthRevenueRMB = 0, monthProfitRM = 0, monthProfitRMB = 0;
-  var pendingSubmit = 0, pendingDocs = 0, pendingReview = 0, paymentDue = 0;
-  var expire30 = 0, expire60 = 0, expire90 = 0;
-  var incomplete = 0, complete = 0, monthNew = 0;
-  var projMap = {};
-  var paymentTotalRM = 0, paymentTotalRMB = 0;
-
-  rows.forEach(function(r) {
-    var submitDate = r.submit_date || '';
-    var sell = parseFloat(r.price) || 0;
-    var cost = parseFloat(r.cost) || 0;
-    var profit = sell - cost;
-    var progress = r.progress || '';
-    var status = r.status || '';
-    var projName = r.project || '';
-    var visaDate = r.visa_date || '';
-    var costType = r.cost_type || 'RM';
-    var deposit = parseFloat(r.deposit) || 0;
-    var balance = calcPending(sell, r.extra_fee, deposit);
-
-    // Today stats
-    if (submitDate === todayStr) {
-      todayOrders++;
-      todayProfit += profit;
-      if (costType === 'RMB') todayProfitRMB += profit; else todayProfitRM += profit;
-    }
-
-    // Month stats
-    if (submitDate && submitDate.length >= 7) {
-      var parts = submitDate.split('-');
-      var y = parseInt(parts[0]), m = parseInt(parts[1]) - 1;
-      if (y === thisYear && m === thisMonth) {
-        monthCustomers++;
-        monthRevenue += sell;
-        monthProfit += profit;
-        if (costType === 'RMB') { monthRevenueRMB += sell; monthProfitRMB += profit; }
-        else { monthRevenueRM += sell; monthProfitRM += profit; }
-        monthNew++;
-        if (projName) {
-          if (!projMap[projName]) projMap[projName] = {count:0, amountRM:0, amountRMB:0};
-          projMap[projName].count++;
-          if (costType === 'RMB') projMap[projName].amountRMB += sell; else projMap[projName].amountRM += sell;
-        }
-      }
-    }
-
-    // Pending
-    if (progress === '待递交') pendingSubmit++;
-    if (progress === '待补资料') pendingDocs++;
-    if (progress === '审批中') pendingReview++;
-    if (balance > 0) {
-      paymentDue++;
-      if (costType === 'RMB') paymentTotalRMB += balance; else paymentTotalRM += balance;
-    }
-
-    // Status
-    if (status === '未完成') incomplete++;
-    if (status === '已完成') complete++;
-
-    // Visa expiry
-    if (visaDate) {
-      var exp = new Date(visaDate); exp.setHours(0,0,0,0);
-      var diff = Math.round((exp - today) / 86400000);
-      if (diff >= 0 && diff <= 90) expire90++;
-      if (diff >= 0 && diff <= 60) expire60++;
-      if (diff >= 0 && diff <= 30) expire30++;
-    }
-  });
-
-  function setEl(id, val) {
-    var el = document.getElementById(id);
-    if (el) el.textContent = val;
-  }
-
-  // Update dashboard
-  setEl('dash-today-orders', todayOrders);
-  setEl('dash-today-profit-rm', todayProfitRM.toLocaleString());
-  setEl('dash-today-profit-rmb', todayProfitRMB.toLocaleString());
-  setEl('dash-month-customers', monthCustomers);
-  setEl('dash-month-revenue-rm', monthRevenueRM.toLocaleString());
-  setEl('dash-month-revenue-rmb', monthRevenueRMB.toLocaleString());
-  setEl('dash-month-profit-rm', monthProfitRM.toLocaleString());
-  setEl('dash-month-profit-rmb', monthProfitRMB.toLocaleString());
-  // 本月业绩 block
-  setEl('dash-perf-orders', monthCustomers);
-  setEl('dash-perf-revenue', monthRevenue.toLocaleString());
-  setEl('dash-perf-revenue-rmb', monthRevenueRMB.toLocaleString());
-  setEl('dash-perf-profit', monthProfit.toLocaleString());
-  setEl('dash-perf-profit-rmb', monthProfitRMB.toLocaleString());
-  var perfLabelEl = document.getElementById('dash-perf-month-label');
-  if (perfLabelEl) perfLabelEl.textContent = monthLabel;
-  setEl('dash-pending-submit', pendingSubmit);
-  setEl('dash-pending-docs', pendingDocs);
-  setEl('dash-pending-review', pendingReview);
-  setEl('dash-payment-due', paymentDue);
-  var ptEl = document.getElementById('dash-payment-total');
-  if (ptEl) ptEl.textContent = paymentTotalRM.toLocaleString();
-  var ptRmbEl = document.getElementById('dash-payment-total-rmb');
-  if (ptRmbEl) ptRmbEl.textContent = paymentTotalRMB.toLocaleString();
-  // Refresh bonus pool for currently selected month
-  var bp = document.getElementById('bonus-month-picker');
-  if (bp && bp.value && typeof updateBonusMonth === 'function') updateBonusMonth(bp.value);
-  setEl('dash-expire-30', expire30);
-  setEl('dash-expire-60', expire60);
-  setEl('dash-expire-90', expire90);
-
-  // Update customer page stats
-  setEl('cust-total', totalRows);
-  setEl('cust-incomplete', incomplete);
-  setEl('cust-complete', complete);
-  setEl('cust-month-new', monthNew);
-
-  // Update project grid
-  var grid = document.getElementById('dash-proj-grid');
-  if (grid && Object.keys(projMap).length > 0) {
-    grid.innerHTML = Object.keys(projMap).map(function(name) {
-      var d = projMap[name];
-      var amtHtml = '';
-      if (d.amountRM > 0) amtHtml += '<div class="proj-month-myr">MYR ' + d.amountRM.toLocaleString() + '</div>';
-      if (d.amountRMB > 0) amtHtml += '<div class="proj-month-rmb">RMB ' + d.amountRMB.toLocaleString() + '</div>';
-      return '<div class="proj-card"><span class="proj-icon">📋</span><div><div class="proj-name">' + name + '</div><div class="proj-month-num">本月 ' + d.count + ' 单</div>' + amtHtml + '</div></div>';
-    }).join('');
-  }
-}
-
-// Lightweight full-table scan that feeds syncDashboardFromData above — only the
-// ~9 columns the stats need, for every row, with NO DOM rows built from it. This
-// is what replaced scanning #cust-tbody (which only holds one page now).
-var DASH_STAT_COLS = 'submit_date,visa_date,progress,status,price,cost,deposit,extra_fee,cost_type,project';
-async function loadDashboardStatsFromSupabase() {
-  var rows = await sbSelectAll('v_customers', '?select=' + DASH_STAT_COLS + '&deleted_at=is.null');
-  syncDashboardFromData(rows);
-  if (!xddCanSeeCost()) ['dash-today-profit-rm','dash-today-profit-rmb','dash-month-profit-rm','dash-month-profit-rmb','dash-perf-profit','dash-perf-profit-rmb','dash-month-revenue-rm','dash-month-revenue-rmb','dash-perf-revenue','dash-perf-revenue-rmb','bonus-amount'].forEach(function(id) { safeSetText(id, '—'); });
-}
-
-// syncDashboard() is called from many places after a row is edited (price,
-// status, visa date, etc.) to refresh the dashboard numbers. It used to just
-// re-scan the DOM for free; it now re-runs the lightweight Supabase scan above
-// instead, debounced so a burst of edits doesn't fire a burst of requests.
+// ===== DASHBOARD（一次 get_dashboard_summary；失败不把统计刷成 0）=====
+var _dashSummary = null;
+var _dashReqGen = 0;
+var _dashInflight = null;
+var _dashInflightKey = '';
+var _dashUserEdited = false;
+var _dashGuardMonth = '';
+var _dashGuardBonus = '';
 var _dashRefreshTimer = null;
-function syncDashboard() {
-  clearTimeout(_dashRefreshTimer);
-  _dashRefreshTimer = setTimeout(loadDashboardStatsFromSupabase, 600);
+var XDD_MONTH_NAMES = ['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'];
+
+function xddYmMYT() { return xddTodayMYT().slice(0, 7); }
+function xddValidYm(v) {
+  v = String(v || '').trim();
+  return /^\d{4}-\d{2}$/.test(v) ? v : '';
 }
+function xddSetMonthInput(id, ym) {
+  ym = xddValidYm(ym);
+  if (!ym) return;
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.value = ym;
+  try { el.setAttribute('value', ym); } catch (e) {}
+}
+function xddPinMonthPickersToToday() {
+  var ym = xddYmMYT();
+  xddSetMonthInput('dash-month-picker', ym);
+  xddSetMonthInput('bonus-month-picker', ym);
+}
+function xddMarkMonthEdited() { _dashUserEdited = true; }
+function xddReadMonthInput(id) {
+  var el = document.getElementById(id);
+  return xddValidYm(el && el.value);
+}
+function xddArmMonthPickerGuard() {
+  ['dash-month-picker', 'bonus-month-picker'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (!el || el.getAttribute('data-xdd-guard') === '1') return;
+    el.setAttribute('data-xdd-guard', '1');
+    // 只有真实按键/触摸算用户改月。浏览器自动填回旧月份不会带 pointerdown。
+    function mark() { _dashUserEdited = true; }
+    el.addEventListener('pointerdown', mark);
+    el.addEventListener('keydown', mark);
+  });
+  var ticks = 0;
+  var timer = setInterval(function() {
+    ticks++;
+    if (_dashUserEdited || ticks > 15) { clearInterval(timer); return; }
+    var today = xddYmMYT();
+    var wantDash = _dashGuardMonth || today;
+    var wantBonus = _dashGuardBonus || today;
+    var dash = document.getElementById('dash-month-picker');
+    var bonus = document.getElementById('bonus-month-picker');
+    var drifted = false;
+    if (dash && xddValidYm(dash.value) !== wantDash) { xddSetMonthInput('dash-month-picker', wantDash); drifted = true; }
+    if (bonus && xddValidYm(bonus.value) !== wantBonus) { xddSetMonthInput('bonus-month-picker', wantBonus); drifted = true; }
+    if (drifted && xddSession && xddRole && typeof loadDashboardStatsFromSupabase === 'function') loadDashboardStatsFromSupabase();
+  }, 200);
+}
+function xddSetCount(id, v) {
+  if (v === null || v === undefined || v === '') return;
+  var n = Number(v);
+  if (!isFinite(n)) return;
+  safeSetText(id, String(Math.round(n)));
+}
+function xddSetMoney(id, v) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  if (v === null || v === undefined || v === '') { el.textContent = '—'; return; }
+  var n = Number(v);
+  el.textContent = isFinite(n) ? n.toLocaleString() : '—';
+}
+function xddMonthTitle(ym) {
+  var m = /^(\d{4})-(\d{2})$/.exec(xddValidYm(ym));
+  if (!m) return '';
+  var idx = parseInt(m[2], 10) - 1;
+  if (idx < 0 || idx > 11) return '';
+  return m[1] + '年 ' + XDD_MONTH_NAMES[idx];
+}
+function xddWeekdayFromYmd(ymd) {
+  var weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ymd || ''));
+  if (!m) return '';
+  return weekdays[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] || '';
+}
+function xddFillMonthFilter(months) {
+  var sel = document.getElementById('month-filter-sel');
+  if (!sel || !Array.isArray(months)) return;
+  var keep = sel.value;
+  var html = '<option value="">月份</option>';
+  var seen = {};
+  months.forEach(function(raw) {
+    var ym = xddValidYm(raw);
+    if (!ym || seen[ym]) return;
+    seen[ym] = 1;
+    var parts = ym.split('-');
+    html += '<option value="' + ym + '">' + parts[0] + '年' + parseInt(parts[1], 10) + '月</option>';
+  });
+  sel.innerHTML = html;
+  var ok = false;
+  for (var i = 0; i < sel.options.length; i++) { if (sel.options[i].value === keep) ok = true; }
+  sel.value = ok ? keep : '';
+}
+function xddSetYesterdayDiff(todayCount, yestCount) {
+  var el = document.getElementById('dash-today-diff');
+  if (!el) return;
+  if (todayCount === null || todayCount === undefined || yestCount === null || yestCount === undefined) return;
+  var diff = Math.round(Number(todayCount) - Number(yestCount));
+  if (!isFinite(diff)) return;
+  if (diff > 0) { el.className = 'up'; el.textContent = '↑ ' + diff + ' 单'; }
+  else if (diff < 0) { el.className = 'down'; el.textContent = '↓ ' + Math.abs(diff) + ' 单'; }
+  else { el.className = ''; el.textContent = '持平'; }
+}
+function xddBlankAdminMoney() {
+  if (typeof xddCanSeeCost === 'function' && xddCanSeeCost()) return;
+  ['dash-today-profit-rm','dash-today-profit-rmb','dash-month-profit-rm','dash-month-profit-rmb','dash-perf-profit','dash-perf-profit-rmb','dash-month-revenue-rm','dash-month-revenue-rmb','dash-perf-revenue','dash-perf-revenue-rmb','bonus-amount','bonus-amount-rmb'].forEach(function(id) {
+    safeSetText(id, '—');
+  });
+}
+function applyDashboardSummary(summary, requested) {
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) return;
+  _dashSummary = summary;
+  requested = requested || {};
+  var todayYm = xddYmMYT();
+  var dashWant = xddValidYm(summary.month) || todayYm;
+  var bonusWant = xddValidYm(summary.bonus_month) || todayYm;
+  var dashEl = document.getElementById('dash-month-picker');
+  var bonusEl = document.getElementById('bonus-month-picker');
+  // 登录后写死服务端月份，挡住手机 Chrome 把旧的 2026-10 填回来。
+  // 用户已经改过选择器时，不要覆盖还没发出去的新选择。
+  if (!_dashUserEdited || !dashEl || !requested.month || dashEl.value === requested.month) xddSetMonthInput('dash-month-picker', dashWant);
+  if (!_dashUserEdited || !bonusEl || !requested.bonus || bonusEl.value === requested.bonus) xddSetMonthInput('bonus-month-picker', bonusWant);
+  if (!_dashUserEdited) { _dashGuardMonth = dashWant; _dashGuardBonus = bonusWant; }
+
+  var asOfRaw = String(summary.as_of_date || '');
+  var asOfMatch = /^(\d{4}-\d{2}-\d{2})/.exec(asOfRaw);
+  var asOf = asOfMatch ? asOfMatch[1] : xddTodayMYT();
+  safeSetText('dash-today-date', asOf);
+  var wd = xddWeekdayFromYmd(asOf);
+  if (wd) safeSetText('dash-today-weekday', wd);
+
+  var monthTitle = xddMonthTitle(dashWant);
+  if (monthTitle) {
+    ['dash-month-label','dash-month-revenue-label','dash-month-profit-label'].forEach(function(id) {
+      safeSetText(id, monthTitle + ' 数据');
+    });
+    safeSetText('dash-perf-month-label', monthTitle);
+  }
+  var bonusLbl = document.getElementById('bonus-month-label');
+  if (bonusLbl) {
+    var bp = bonusWant.split('-');
+    bonusLbl.textContent = bp[0] + '年' + parseInt(bp[1], 10) + '月 已完成订单利润 × 10%';
+  }
+
+  xddSetCount('dash-today-orders', summary.today_count);
+  xddSetYesterdayDiff(summary.today_count, summary.yesterday_count);
+  xddSetMoney('dash-today-profit-rm', summary.today_profit_rm);
+  xddSetMoney('dash-today-profit-rmb', summary.today_profit_rmb);
+  xddSetCount('dash-month-customers', summary.month_customers);
+  xddSetMoney('dash-month-revenue-rm', summary.month_rev_rm);
+  xddSetMoney('dash-month-revenue-rmb', summary.month_rev_rmb);
+  xddSetMoney('dash-month-profit-rm', summary.month_profit_rm);
+  xddSetMoney('dash-month-profit-rmb', summary.month_profit_rmb);
+  xddSetCount('dash-perf-orders', summary.month_customers);
+  xddSetMoney('dash-perf-revenue', summary.month_rev_rm);
+  xddSetMoney('dash-perf-revenue-rmb', summary.month_rev_rmb);
+  xddSetMoney('dash-perf-profit', summary.month_profit_rm);
+  xddSetMoney('dash-perf-profit-rmb', summary.month_profit_rmb);
+  xddSetCount('dash-pending-submit', summary.pending_submit);
+  xddSetCount('dash-pending-docs', summary.pending_docs);
+  xddSetCount('dash-pending-review', summary.pending_review);
+  xddSetCount('dash-payment-due', summary.payment_due_count);
+  xddSetMoney('dash-payment-total', summary.payment_due_rm);
+  xddSetMoney('dash-payment-total-rmb', summary.payment_due_rmb);
+  xddSetMoney('bonus-amount', summary.bonus_pool_rm);
+  xddSetMoney('bonus-amount-rmb', summary.bonus_pool_rmb);
+  xddSetCount('dash-expire-30', summary.expire_30);
+  xddSetCount('dash-expire-60', summary.expire_60);
+  xddSetCount('dash-expire-90', summary.expire_90);
+  xddSetCount('cust-total', summary.total_customers);
+  xddSetCount('cust-month-new', summary.month_customers);
+  // 未完成 / 已完成不在 get_dashboard_summary 里，不改写，避免失败时被刷成 0。
+  xddBlankAdminMoney();
+  if (Array.isArray(summary.months)) xddFillMonthFilter(summary.months);
+  // 项目分布不在汇总 RPC 里。去掉写死的演示单量，避免和真实总数并排。
+  var grid = document.getElementById('dash-proj-grid');
+  if (grid && grid.getAttribute('data-xdd-live') !== '1') {
+    grid.setAttribute('data-xdd-live', '1');
+    grid.innerHTML = '<div style="grid-column:1/-1;color:#6B7280;font-size:13px;line-height:1.5;padding:6px 2px;">本月各项目单量请到「客户」页按项目筛选查看。</div>';
+  }
+}
+async function fetchDashboardSummary(pMonth, pBonus) {
+  var summary = await sbRpc('get_dashboard_summary', {
+    p_month: xddValidYm(pMonth) || null,
+    p_bonus_month: xddValidYm(pBonus) || null
+  });
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) {
+    throw xddMakeError(500, summary, '仪表盘汇总返回异常');
+  }
+  return summary;
+}
+async function loadDashboardStatsFromSupabase() {
+  if (!xddSession || !xddRole) return;
+  // 用户还没亲手改月份时，先拨回当月 MYT，再读选择器。否则手机会把上次的 2026-10 发出去。
+  if (!_dashUserEdited) xddPinMonthPickersToToday();
+  var pMonth = xddReadMonthInput('dash-month-picker') || xddYmMYT();
+  var pBonus = xddReadMonthInput('bonus-month-picker') || xddYmMYT();
+  var key = pMonth + '|' + pBonus;
+  if (_dashInflight && _dashInflightKey === key) return _dashInflight;
+  var gen = ++_dashReqGen;
+  _dashInflightKey = key;
+  var requested = {month: pMonth, bonus: pBonus};
+  _dashInflight = (async function() {
+    try {
+      var summary = await fetchDashboardSummary(pMonth, pBonus);
+      if (gen !== _dashReqGen) return;
+      applyDashboardSummary(summary, requested);
+    } catch (e) {
+      if (gen !== _dashReqGen) return;
+      xddShowError('加载仪表盘失败：' + xddErrorText(e), {retry: function() { loadDashboardStatsFromSupabase(); }});
+    } finally {
+      if (_dashInflightKey === key) { _dashInflight = null; _dashInflightKey = ''; }
+    }
+  })();
+  return _dashInflight;
+}
+// 改价、改状态、改月份后刷新仪表盘。合并成一次汇总请求，失败时保留原数字。
+function syncDashboard() {
+  if (!xddSession || !xddRole) return;
+  clearTimeout(_dashRefreshTimer);
+  _dashRefreshTimer = setTimeout(function() { loadDashboardStatsFromSupabase(); }, 600);
+}
+
+
 
 function buildAndInsertCustRow(d, tbody) {
   var progressOpts = ['待递交','待补资料','待处理','待付款','审批中','未贴签','已完成','已取消'];
@@ -4069,9 +4204,9 @@ function renumberRows() {
 }
 
 async function loadCustomersFromSupabase() {
-  await renderCustPage(1);
-  loadMonthFilterOptions();
-  loadDashboardStatsFromSupabase();
+  // 客户列表一页 + 仪表盘一次汇总 RPC，并行。月份下拉由汇总结果填充，不再另扫 v_customers。
+  var dash = (typeof loadDashboardStatsFromSupabase === 'function') ? loadDashboardStatsFromSupabase() : Promise.resolve();
+  await Promise.all([renderCustPage(1), dash]);
 }
 // ── Save row to Supabase ──
 window.saveFullRowToStorage = function(tr) {

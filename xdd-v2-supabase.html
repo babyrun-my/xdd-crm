@@ -3270,16 +3270,51 @@ var _custSearchDebounce = null;
 // (2026-09-15: this replaced "load all rows, then hide/show them with CSS" —
 // filtering now happens in the database and only the matching page ever reaches
 // the browser. See the 2026-08-02/09-15 review report for why this changed.)
-function buildCustQuery(offset) {
+// [FIX 2026-12-14 搜索关键字不进网址] GET 网址会被网关日志记录（含护照号）。关键字不再拼进任何网址：
+// 只用非敏感条件（deleted_at / 月份 / 项目 / 状态 + 同一排序）从 v_customers 拉最少列，在浏览器里按与原
+// PostgREST or=(name|passport|agent|project).ilike.*关键字* 完全相同的语义过滤（见 xddCustIlikeRegex），再按 id 取当前页。
+function xddCustKeywordEsc() {
   var keyword = ((document.getElementById('cust-search') || {}).value || '').trim();
-  var parts = ['deleted_at=is.null', 'order=customer_no.desc,id.desc', 'limit=' + CUST_PAGE_SIZE, 'offset=' + offset];
-  if (keyword) {
-    var esc = keyword.replace(/[,()*]/g, ' ').trim();
-    if (esc) {
-      var enc = encodeURIComponent(esc);
-      parts.push('or=(name.ilike.*' + enc + '*,passport.ilike.*' + enc + '*,agent.ilike.*' + enc + '*,project.ilike.*' + enc + '*)');
-    }
+  return keyword ? keyword.replace(/[,()*]/g, ' ').trim() : '';   // 与原实现相同的清洗
+}
+// PG ILIKE（ICU / UTF-8）：先把字符串和模式都转小写，再做 LIKE：% 任意串，_ 任意单个字符，反斜杠转义下一个字符。
+function xddCustIlikeRegex(pattern) {
+  var ch = Array.from(String(pattern).toLowerCase()), out = '';
+  var lit = function(c) { return c.replace(/[\\^$.*+?()[\]{}|\/]/g, '\\$&'); };
+  for (var i = 0; i < ch.length; i++) {
+    if (ch[i] === '\\') { i++; if (i < ch.length) out += lit(ch[i]); }
+    else if (ch[i] === '%') out += '[\\s\\S]*';
+    else if (ch[i] === '_') out += '[\\s\\S]';
+    else out += lit(ch[i]);
   }
+  return new RegExp('^' + out + '$', 'u');
+}
+function xddCustKeywordFilter(rows, esc) {
+  var re = xddCustIlikeRegex('%' + esc + '%');
+  return (rows || []).filter(function(r) {
+    return ['name', 'passport', 'agent', 'project'].some(function(k) { return r[k] != null && re.test(String(r[k]).toLowerCase()); });
+  });
+}
+function xddCustFilterParts() {   // 非敏感筛选（与原实现相同的参数与编码）
+  var parts = [];
+  if (_custFilterMonth) parts.push('submit_date=like.' + encodeURIComponent(_custFilterMonth + '%'));
+  if (_custFilterProject) parts.push('project=eq.' + encodeURIComponent(_custFilterProject));
+  if (_custFilterStatus === '待递交') parts.push('progress=eq.' + encodeURIComponent('待递交'));
+  else if (_custFilterStatus !== '全部') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
+  return parts;
+}
+async function fetchCustPageByKeyword(offset, esc) {
+  var base = ['deleted_at=is.null', 'order=customer_no.desc,id.desc'].concat(xddCustFilterParts());
+  var idx = await sbSelectAllStrict('v_customers', '?select=id,name,passport,agent,project&' + base.join('&'));
+  var hit = xddCustKeywordFilter(idx, esc);
+  var ids = hit.slice(offset, offset + CUST_PAGE_SIZE).map(function(r) { return r.id; });
+  if (!ids.length) return {rows: [], total: hit.length};
+  var r = await sbFetch('/rest/v1/v_customers?' + ['id=in.(' + ids.join(',') + ')'].concat(base).join('&'));
+  var rowsOut = await xddReadJson(r);
+  return {rows: Array.isArray(rowsOut) ? rowsOut : [], total: hit.length};
+}
+function buildCustQuery(offset) {
+  var parts = ['deleted_at=is.null', 'order=customer_no.desc,id.desc', 'limit=' + CUST_PAGE_SIZE, 'offset=' + offset];
   if (_custFilterMonth) {
     parts.push('submit_date=like.' + encodeURIComponent(_custFilterMonth + '%'));
   }
@@ -3298,6 +3333,8 @@ async function fetchCustPage(offset) {
   // P0：读脱敏视图 v_customers（携带登录令牌）；失败红字提示
   var query = buildCustQuery(offset);
   try {
+    var kwEsc = xddCustKeywordEsc();
+    if (kwEsc) return await fetchCustPageByKeyword(offset, kwEsc);   // 关键字只在浏览器内使用，不进网址
     var r = await sbFetch('/rest/v1/v_customers' + query, {headers: {'Prefer': 'count=exact'}});
     var rowsOut = await xddReadJson(r);
     var total = 0;
@@ -3815,20 +3852,14 @@ function validDaysLabel(visaDate) {
 async function fetchAllMatchingForExport() {
   // Same filters as the on-screen list (search box + status/month/project),
   // but without the page limit — export always means "everything that matches".
-  var keyword = ((document.getElementById('cust-search') || {}).value || '').trim();
+  var esc = xddCustKeywordEsc();   // [FIX 2026-12-14] 关键字不进网址：服务端只按非敏感条件取，关键字在浏览器内过滤
   var parts = ['deleted_at=is.null', 'order=customer_no.desc,id.desc'];
-  if (keyword) {
-    var esc = keyword.replace(/[,()*]/g, ' ').trim();
-    if (esc) {
-      var enc = encodeURIComponent(esc);
-      parts.push('or=(name.ilike.*' + enc + '*,passport.ilike.*' + enc + '*,agent.ilike.*' + enc + '*,project.ilike.*' + enc + '*)');
-    }
-  }
   if (_custFilterMonth) parts.push('submit_date=like.' + encodeURIComponent(_custFilterMonth + '%'));
   if (_custFilterProject) parts.push('project=eq.' + encodeURIComponent(_custFilterProject));
   if (_custFilterStatus === '待递交') parts.push('progress=eq.' + encodeURIComponent('待递交'));
   else if (_custFilterStatus !== '全部') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   var rows = await sbSelectAllStrict('v_customers', '?' + parts.join('&')); // 失败即抛出 → 不导出残缺数据
+  if (esc) rows = xddCustKeywordFilter(rows, esc);
   var total = rows.length;
   return rows.map(function(r, i) {
     var price = parseFloat(r.price) || 0;

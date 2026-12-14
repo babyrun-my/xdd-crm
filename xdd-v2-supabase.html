@@ -1010,7 +1010,7 @@
           <table>
             <thead>
               <tr>
-                <th style="width:42px;text-align:center;">NO.</th><th>客户姓名</th><th>护照号</th><th>跟进人</th><th>项目内容</th><th>代理名字</th>
+                <th style="width:52px;text-align:center;" title="订单号（customers.customer_no）">单号</th><th>客户姓名</th><th>护照号</th><th>跟进人</th><th>项目内容</th><th>代理名字</th>
                 <th>提交日期</th><th>Pass To</th><th>Extra Fee</th><th>押金</th><th>待付款 ⚡</th>
                 <th>Cost Type</th><th>卖价</th><th>本钱</th><th>分成利润</th><th>利润 ⚡</th>
                 <th>备注</th><th>支付方式</th><th>签证有效期</th><th>VALID</th><th>当前进度</th><th>状态</th><th>紧急</th>
@@ -1102,6 +1102,14 @@
         <div class="form-row">
           <div class="form-label">代理负责人 <span class="required">*</span></div>
           <input class="form-input" type="text" placeholder="请输入代理负责人">
+        </div>
+        <div class="form-row">
+          <div class="form-label">Pass To <span class="required">*</span></div>
+          <input id="add-passto" class="form-input" type="text" placeholder="请填写 Pass To（交接人）">
+        </div>
+        <div class="form-row xdd-cost-only">
+          <div class="form-label">本钱 <span class="required">*</span></div>
+          <input id="add-cost" class="form-input" type="number" placeholder="请输入本钱（可为 0）">
         </div>
         <div class="form-row">
           <div class="form-label">支付方式</div>
@@ -2828,6 +2836,26 @@ async function saveNewCustomer() {
   const price = document.getElementById('price-amt')?.value.trim();
   const agent = document.querySelector('#page-addcustomer input[placeholder="请输入代理负责人"]')?.value.trim();
   const pay = document.querySelector('#page-addcustomer input[placeholder="请填写支付方式，例如 Transfer / Cash / Wechat"]')?.value.trim();
+  const passToEl = document.getElementById('add-passto');
+  const passTo = passToEl ? passToEl.value.trim() : '';
+  const costEl = document.getElementById('add-cost');
+  const costRaw = costEl ? costEl.value.trim() : '';
+  const costRequired = xddIsAdmin(); // 本钱仅 admin 可见可写；非 admin 由数据库按项目本钱带入
+
+  if (!passTo) {
+    alert('请填写 Pass To（交接人），不能为空');
+    _savingCustomer = false;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
+    if (passToEl) passToEl.focus();
+    return;
+  }
+  if (costRequired && costRaw === '') {
+    alert('请填写本钱，不能为空');
+    _savingCustomer = false;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
+    if (costEl) costEl.focus();
+    return;
+  }
 
   if (!name || !passport || !project || !deposit || !price || !agent) {
     alert('请填写所有必填项（除支付方式外）');
@@ -2855,7 +2883,8 @@ async function saveNewCustomer() {
   // 前端生成 UUID + Prefer: return=minimal：staff / assistant_service 写入后不会因 RETURNING * 触碰 cost / share_profit 列级权限（42501）
   const todayStr = xddTodayMYT(); // MYT（Asia/Kuala_Lumpur）日期，避免 UTC 0–8 点跨日
   const newCustId = xddUuid();
-  var custData = {id:newCustId, name:name, passport:passport, project:project, agent:agent, deposit:Number(deposit)||0, cost_type:depositCur||'RM', price:Number(price)||0, payment:pay, submit_date:todayStr, progress:'待递交', status:'未完成'};
+  var custData = {id:newCustId, name:name, passport:passport, project:project, agent:agent, deposit:Number(deposit)||0, cost_type:depositCur||'RM', price:Number(price)||0, payment:pay, submit_date:todayStr, progress:'待递交', status:'未完成', pass_to:passTo};
+  if (costRequired) custData.cost = Number(costRaw);
   try {
     await sbInsert('customers', xddFilterCustomerInsert(custData));
   } catch (e) {
@@ -2875,11 +2904,8 @@ async function saveNewCustomer() {
   // Insert new row into customer table
   const tbody = document.getElementById('cust-tbody');
   // Get next customer_no from Supabase
-  var nextNo = 1;
-  try {
-    var maxRows = await sbSelect('v_customers', '?select=customer_no&order=customer_no.desc&limit=1');
-    if (maxRows && maxRows.length && maxRows[0].customer_no) nextNo = maxRows[0].customer_no + 1;
-  } catch(e) {}
+  // 单号由数据库 identity 生成；不再用 max+1 估算（并发时会估错）。插入后按 UUID 回读真实单号
+  var nextNo = '';
   const rowCount = nextNo;
   // todayStr 已在写库前按 MYT 计算（见上）
   const depositVal = parseFloat(deposit) || 0;
@@ -2902,7 +2928,7 @@ async function saveNewCustomer() {
     <td><select class="proj-sel" onchange="syncCostFromProject(this)"><option value="">-- 请选择 --</option>${projOpts}</select></td>
     <td>${agent}</td>
     <td>${todayStr}</td>
-    <td></td>
+    <td>${passTo.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</td>
     <td>0</td>
     <td>${depositVal.toLocaleString()}</td>
     <td class="balance-auto">${balance.toLocaleString()}</td>
@@ -2922,6 +2948,8 @@ async function saveNewCustomer() {
   if (tbody) {
     tbody.insertBefore(tr, tbody.firstChild);
     renumberRows();
+    // 新增成功后从数据库重拉第 1 页：本页内存里可能残留别处已软删除的单（页面长时间停留不会自动刷新）
+    if (typeof renderCustPage === 'function') { try { await renderCustPage(1); } catch (e) {} }
     // Apply editable + recalc
     const EDITABLE = new Set([1,2,3,5,7,8,9,12,13,14,16,17]);
     const PROFIT_TRIGGER = new Set([8,12,13,14]);
@@ -2960,8 +2988,22 @@ async function saveNewCustomer() {
   // P0：已在上方写库成功；行绑定真实 UUID，后续编辑只提交变更字段
   tr.dataset.sbId = newCustId;
   tr.dataset.custId = newCustId;
-  tr._xddOrig = xddPickCustFields(custData);
-  xddApplyRowPermissions(tr);
+  // [EMMA r1] 新增后列表已重拉，本地 tr 可能已脱离 DOM；改用列表中同一 UUID 的真实行做后续绑定与单号显示
+  var rowRef = tr; // tr 为 const，用 rowRef 指向列表中的真实行
+  var _liveNewTr = document.querySelector('#cust-tbody tr[data-sb-id="' + newCustId + '"]');
+  if (_liveNewTr && _liveNewTr !== tr) {
+    rowRef = _liveNewTr;
+    if (typeof syncCostFromProject === 'function') {
+      var _liveProjSel = rowRef.querySelector('.proj-sel');
+      if (_liveProjSel) syncCostFromProject(_liveProjSel);
+    }
+  }
+  try {
+    var noRows = await sbSelect('v_customers', '?select=customer_no&id=eq.' + encodeURIComponent(newCustId) + '&limit=1');
+    if (noRows && noRows.length && noRows[0].customer_no != null) { rowRef.dataset.custNo = String(noRows[0].customer_no); if (rowRef !== tr) tr.dataset.custNo = String(noRows[0].customer_no); renumberRows(); }
+  } catch (e) {}
+  if (rowRef === tr || !rowRef._xddOrig) rowRef._xddOrig = xddPickCustFields(custData); // 真实行已由 buildAndInsertCustRow 按服务端数据建立快照，保留
+  xddApplyRowPermissions(rowRef);
 
   // Unlock submit button
   setTimeout(function() {
@@ -2971,7 +3013,15 @@ async function saveNewCustomer() {
 
   // Receipt number = this row's displayed No. (matches the customer list, so it can be
   // found again later for a re-print), set after renumberRows() has run above.
-  document.getElementById('r-no').textContent = 'No.' + (tr.cells[0] ? tr.cells[0].textContent : '');
+  // 合并修正：新增后列表已重拉（fix1），本地 tr 可能已脱离 DOM，cells[0] 不再被 renumberRows 更新；
+  // 优先用回读的真实单号，其次取列表中同一 UUID 的行所显示的单号
+  var _rcptNo = tr.dataset.custNo || '';
+  if (!_rcptNo) {
+    var _liveTr = document.querySelector('#cust-tbody tr[data-sb-id="' + newCustId + '"]');
+    if (_liveTr && _liveTr.dataset.custNo) _rcptNo = _liveTr.dataset.custNo;
+  }
+  if (!_rcptNo && tr.cells[0] && tr.cells[0].textContent !== '…') _rcptNo = tr.cells[0].textContent;
+  document.getElementById('r-no').textContent = (_rcptNo && _rcptNo !== '…') ? ('No.' + _rcptNo) : '—';
   if (typeof setReceiptStatusBadge === 'function') setReceiptStatusBadge('待递交');
   _reprintMode = false;
 
@@ -3016,7 +3066,7 @@ function reprintReceipt(btn) {
   var progress = progSel ? progSel.value : '';
   var today = new Date().toLocaleDateString('zh-CN', {year:'numeric',month:'2-digit',day:'2-digit'});
 
-  document.getElementById('r-no').textContent = 'No.' + noNum;
+  document.getElementById('r-no').textContent = (noNum && noNum !== '…') ? ('No.' + noNum) : '—';
   document.getElementById('r-date').textContent = today;
   document.getElementById('r-name').textContent = name;
   document.getElementById('r-passport').textContent = passport;
@@ -3119,6 +3169,19 @@ function saveEditModal() {
   if (!_editModalTr) return;
   var tr = _editModalTr;
   var tds = tr.querySelectorAll('td');
+  // Pass To / 本钱 必填：字段可编辑时为空（或仅空格）则拦截并提示补填；本钱 0 放行
+  var _ptEl = document.getElementById('em-passto');
+  if (_ptEl && !_ptEl.disabled && _ptEl.value.trim() === '') {
+    alert('请补填 Pass To（交接人），不能为空');
+    _ptEl.focus();
+    return;
+  }
+  var _costEl = document.getElementById('em-cost');
+  if (xddIsAdmin() && _costEl && !_costEl.disabled && _costEl.value.trim() === '') {
+    alert('请补填本钱，不能为空');
+    _costEl.focus();
+    return;
+  }
   // P0：被角色锁定（disabled）的字段一律不回写，避免 staff / assistant_service 触碰写守卫
   function L(id) { var e = document.getElementById(id); return !!(e && e.disabled); }
   function st(i, v) { if (tds[i]) tds[i].textContent = v; }
@@ -3247,19 +3310,25 @@ async function fetchCustPage(offset) {
   }
 }
 
-async function renderCustPage(p) {
+var _xddCustRenderSeq = 0; // [EMMA r1] 请求序号：只允许最后一次请求渲染
+async function renderCustPage(p, opts) {
   var tbody = document.getElementById('cust-tbody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="24" style="text-align:center;color:var(--text-light);padding:24px;">加载中...</td></tr>';
+  var _seq = ++_xddCustRenderSeq;
+  var _bg = !!(opts && opts.background); // 回到前台的后台刷新：保留当前列表直到结果可用，便于丢弃时不丢编辑内容
+  if (!_bg) tbody.innerHTML = '<tr><td colspan="24" style="text-align:center;color:var(--text-light);padding:24px;">加载中...</td></tr>';
   var offset = (p - 1) * CUST_PAGE_SIZE;
   var res = await fetchCustPage(offset);
+  if (_seq !== _xddCustRenderSeq) return; // 过期返回，丢弃
+  if (_bg && typeof xddCustEditBusy === 'function' && xddCustEditBusy()) return; // 请求期间开始编辑：丢弃结果
   _custCurrentPage = p;
   _custTotalCount = res.total;
   tbody.innerHTML = '';
   if (!res.rows || res.rows.length === 0) {
     tbody.innerHTML = '<tr><td colspan="24" style="text-align:center;color:var(--text-light);padding:24px;font-size:14px;">' + (p === 1 ? '暂无客户数据，点击「新增」添加第一个客户' : '没有更多记录') + '</td></tr>';
   } else {
-    res.rows.forEach(function(r) { buildAndInsertCustRow(r, tbody); });
+    // 防御：即使服务端过滤失效（v_customers 对 admin 会返回已删除行），前端也不渲染已软删除的单
+    res.rows.filter(function(r) { return !r.deleted_at; }).forEach(function(r) { buildAndInsertCustRow(r, tbody); });
     renumberRows();
   }
   updatePaginationDisplay();
@@ -3732,7 +3801,7 @@ async function refreshEmgPanel() {
 // #cust-tbody (filtered by CSS visibility). Now that the table only ever holds
 // one page, they fetch the FULL matching set straight from Supabase instead —
 // so "导出" still exports every matching customer, not just the current page.
-var HEADERS = ['NO','客户姓名','护照号','跟进人','项目内容','代理名字','提交日期','Pass To','Extra Fee','押金','待付款','Cost Type','卖价','本钱','利润','分成利润','备注','支付方式','签证有效期','VALID','当前进度','状态'];
+var HEADERS = ['单号','客户姓名','护照号','跟进人','项目内容','代理名字','提交日期','Pass To','Extra Fee','押金','待付款','Cost Type','卖价','本钱','利润','分成利润','备注','支付方式','签证有效期','VALID','当前进度','状态'];
 
 function validDaysLabel(visaDate) {
   if (!visaDate) return '-';
@@ -3765,7 +3834,7 @@ async function fetchAllMatchingForExport() {
     var price = parseFloat(r.price) || 0;
     var cost = parseFloat(r.cost) || 0;
     return [
-      total - i,
+      (r.customer_no != null ? r.customer_no : ''),
       r.name || '',
       r.passport || '',
       r.followup || '',
@@ -4227,6 +4296,7 @@ function buildAndInsertCustRow(d, tbody) {
   var isUrgent = d.note && d.note.startsWith('[U]');
   var tr = document.createElement('tr');
   tr.dataset.sbId = d.id || '';
+  tr.dataset.custNo = (d.customer_no != null) ? String(d.customer_no) : '';
   tr._xddOrig = xddPickCustFields(d); // P0：原始快照，用于「只提交变更字段」
   tr.dataset.note = isUrgent ? d.note.slice(3) : (d.note || '');
   if (isCompleted) tr.classList.add('row-done');
@@ -4239,7 +4309,7 @@ function buildAndInsertCustRow(d, tbody) {
     '<td><select class="proj-sel" onchange="syncCostFromProject(this)"><option value="">-- 请选择 --</option>' + projOpts + '</select></td>' +
     '<td>' + (d.agent||'') + '</td>' +
     '<td>' + (d.submit_date||'') + '</td>' +
-    '<td>' + (d.pass_to||'') + '</td>' +
+    '<td>' + String(d.pass_to||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</td>' +
     '<td>' + (d.extra_fee||0) + '</td>' +
     '<td>' + depositVal.toLocaleString() + '</td>' +
     '<td class="balance-auto">' + balance.toLocaleString() + '</td>' +
@@ -4292,10 +4362,34 @@ function renumberRows() {
   // back at 1. (2026-09-15: page-aware fix, see pagination change note above.)
   var pageOffset = (typeof _custCurrentPage === 'number' && _custCurrentPage > 0) ? (_custCurrentPage - 1) * CUST_PAGE_SIZE : 0;
   var total = (typeof _custTotalCount === 'number' && _custTotalCount > 0) ? _custTotalCount : allRows.length;
-  allRows.forEach(function(tr, i) {
-    if (tr.cells[0]) tr.cells[0].textContent = total - pageOffset - i;
+  // 改为显示真实单号 customers.customer_no；刚新增、尚未取回单号的行暂显示 '…'
+  allRows.forEach(function(tr) {
+    if (tr.cells[0] && tr.dataset.sbId) tr.cells[0].textContent = tr.dataset.custNo ? tr.dataset.custNo : '…';
   });
 }
+
+// 页面从后台回到前台 / 从 bfcache 恢复时重拉客户列表，避免别处软删除的单继续留在内存 DOM 中
+var _xddLastCustRefresh = Date.now();
+// [EMMA r1] 正在编辑时不刷新：编辑弹窗打开 / 行内单元格编辑中 / 新增页可见
+function xddCustEditBusy() {
+  var modal = document.getElementById('edit-cust-modal');
+  if (modal && modal.style.display && modal.style.display !== 'none') return true;
+  if (document.querySelector('#cust-tbody [contenteditable="true"]')) return true;
+  var addPage = document.getElementById('page-addcustomer');
+  if (addPage && addPage.classList.contains('active')) return true;
+  return false;
+}
+function xddRefreshCustOnReturn() {
+  if (!xddSession || !xddRole || document.visibilityState !== 'visible') return;
+  if (Date.now() - _xddLastCustRefresh < 30000) return; // 30 秒内不重复拉取
+  if (xddCustEditBusy()) return; // 正在编辑时不刷新，避免覆盖未保存内容
+  var ae = document.activeElement;
+  if (ae && ae.closest && ae.closest('#cust-tbody')) return; // 正在编辑列表单元格时不刷新，避免丢失未保存输入
+  _xddLastCustRefresh = Date.now();
+  if (typeof renderCustPage === 'function') renderCustPage(typeof _custCurrentPage === 'number' ? _custCurrentPage : 1, {background: true});
+}
+document.addEventListener('visibilitychange', xddRefreshCustOnReturn);
+window.addEventListener('pageshow', function(e) { if (e.persisted) { _xddLastCustRefresh = 0; xddRefreshCustOnReturn(); } });
 
 async function loadCustomersFromSupabase() {
   // 客户列表一页 + 仪表盘一次汇总 RPC，并行。月份下拉由汇总结果填充，不再另扫 v_customers。
@@ -4343,11 +4437,49 @@ window.saveFullRowToStorage = function(tr) {
   var blocked = f.dropped.filter(function(k) { return XDD_SYSTEM_COLS.indexOf(k) === -1; });
   if (blocked.length) xddShowError('当前角色无权修改：' + blocked.join(', ') + '（已忽略，未提交）');
   if (!Object.keys(f.payload).length) return Promise.resolve(true);
+  // [COCO 决定] 行内保存只在本次修改了「进度」或「状态」、且该行 Pass To 为空时拦截；改备注等其他字段不拦
+  // [EMMA r1] assistant_service 豁免：其写入白名单仅 progress/status/note，无法补填 Pass To
+  var _ptEmpty = String(cellText(7) || '').trim() === '';
+  var _chgPS = ('progress' in f.payload) || ('status' in f.payload);
+  var _exempt = !!(xddRole && xddRole.role === 'assistant_service');
+  if (_ptEmpty && _chgPS && !_exempt) {
+    xddShowError('请先补 Pass To（上家），再改进度');
+    xddRestoreRowFromOrig(tr); // 拦截后把进度 / 状态等界面还原为保存前的值
+    return Promise.resolve(false);
+  }
   return sbUpdate('customers', sbId, f.payload).then(function(ok) {
     if (ok) tr._xddOrig = Object.assign({}, tr._xddOrig || {}, f.payload);
     return ok;
   });
 };
+
+// [EMMA r1] 保存被拦截时，按 tr._xddOrig 把该行界面还原为上次成功保存的值
+function xddRestoreRowFromOrig(tr) {
+  var o = tr && tr._xddOrig;
+  if (!o) return;
+  var tds = tr.querySelectorAll('td');
+  function txt(i, v) { if (tds[i]) tds[i].textContent = (v === null || v === undefined) ? '' : String(v); }
+  function num(v) { return (v === null || v === undefined || v === '') ? '' : String(v); }
+  txt(1, o.name); txt(2, o.passport); txt(3, o.followup);
+  var projSel = tr.querySelector('.proj-sel');
+  if (projSel && o.project !== null && o.project !== undefined) projSel.value = o.project;
+  txt(5, o.agent); txt(6, o.submit_date); txt(7, o.pass_to);
+  txt(8, num(o.extra_fee)); txt(9, num(o.deposit));
+  var ctSel = tr.querySelector('.cost-type-sel');
+  if (ctSel) ctSel.value = o.cost_type || 'RM';
+  txt(12, num(o.price));
+  if (xddIsAdmin()) { txt(13, num(o.cost)); txt(14, num(o.share_profit)); } // 非 admin 的本钱 / 分成列显示「—」，不回写
+  txt(16, o.remark); txt(17, o.payment || '-');
+  var dateInput = tr.querySelector('input[type="date"]');
+  if (dateInput) dateInput.value = o.visa_date || '';
+  var progSel = tr.querySelector('.progress-sel');
+  if (progSel && o.progress) { progSel.value = o.progress; if (typeof updateProgressColor === 'function') updateProgressColor(progSel); }
+  var statSel = tr.querySelector('.status-sel');
+  if (statSel && o.status) { statSel.value = o.status; if (typeof updateStatusColor === 'function') updateStatusColor(statSel); }
+  if (typeof recalcProfit === 'function') recalcProfit(tr);
+  if (typeof recalcBalance === 'function') recalcBalance(tr);
+  if (typeof updateValidDays === 'function') updateValidDays(tr);
+}
 
 // ── Delete customer row（P0：仅 admin 软删除 + 必填删除原因；成功后才移除行；禁止 HTTP DELETE）──
 async function deleteCustomerRow(btn) {

@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
 <title>小叮当服务团队群 v2.0</title>
 <link rel="icon" href="data:,">
 <style>
@@ -982,7 +983,7 @@
 
       <!-- Filter bar -->
       <div class="filter-bar">
-        <div class="search-box">🔍 <input type="text" id="cust-search" placeholder="搜索姓名、护照号、电话、项目内容..." oninput="filterCustomers()"></div>
+        <div class="search-box">🔍 <input type="text" id="cust-search" placeholder="搜索姓名、护照号、项目内容..." autocomplete="off" onfocus="xddCustSearchFocusDupCheck()" oninput="filterCustomers()"></div>
         <div class="tab-group">
           <button class="tab active" onclick="filterByStatus('全部', this)">全部</button>
           <button class="tab" onclick="filterByStatus('未完成', this)">未完成</button>
@@ -1022,6 +1023,8 @@
         </div>
         <div class="pagination" style="padding:12px 16px;">
           <span id="cust-record-count">共 0 条记录 🔔</span>
+          <span id="cust-data-age" style="margin-left:10px;font-size:12px;color:var(--text-light);display:none;"></span>
+          <button type="button" id="cust-force-refresh" class="btn-secondary" onclick="xddCustForceRefresh()" title="清空搜索索引缓存并重新拉取" style="margin-left:8px;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;">⟳ 强制刷新</button>
           <div class="page-btns" id="cust-page-btns"></div>
         </div>
       </div>
@@ -1558,15 +1561,24 @@ async function sbFetch(path, opts, _retried) {
   try { await xddEnsureFreshToken(); }
   catch (e) { if (!opts.noForceLogout) xddForceLogout('登录已过期，请重新登录'); throw xddMakeError(401, null, '登录已过期'); }
   var method = opts.method || 'GET';
+  // [a0 2026-12-15] 任何非 GET 请求（写入 / RPC）发出前统一清空搜索索引缓存，避免写后读到旧索引
+  var xddIdxWriteClears = String(method).toUpperCase() !== 'GET' && opts.keepIdxCache !== true;   // [r2] 只有调用处显式传 keepIdxCache:true 的只读请求不清缓存
+  if (xddIdxWriteClears) xddCustIdxCacheClear();
+  // [r2c L7c] 非 GET 在收到响应后（成功 / 失败）或发生异常时再清一次（gen 再 +1）：
+  // 写入尚未提交期间开始的搜索，可能把旧快照写回缓存；响应回来后再清一次即可去掉。keepIdxCache:true 的调用不清。
+  var xddIdxClearAfter = function() { if (xddIdxWriteClears) xddCustIdxCacheClear(); };
   var netTry = opts._netTry || 0;
   var headers = Object.assign({'apikey': SB_KEY, 'Authorization': 'Bearer ' + xddSession.access_token, 'Content-Type': 'application/json'}, opts.headers || {});
   var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
   var timer = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, XDD_FETCH_TIMEOUT_MS) : null;
   var r;
   try {
-    r = await fetch(SB_URL + path, {method: method, headers: headers, body: opts.body, signal: ctrl ? ctrl.signal : undefined});
+    var fetchInit = {method: method, headers: headers, body: opts.body, signal: ctrl ? ctrl.signal : undefined};
+    if (String(path).indexOf('/rest/v1/v_customers') === 0) fetchInit.cache = 'no-store';   // [a0] 客户视图响应不进浏览器 HTTP 缓存
+    r = await fetch(SB_URL + path, fetchInit);
   } catch (e) {
     if (timer) clearTimeout(timer);
+    xddIdxClearAfter();   // [r2c L7c] 异常：再清一次
     var name = (e && e.name) || 'TypeError';
     if (xddIsSafeRead(path, method) && netTry < XDD_READ_BACKOFF_MS.length && xddIsTransientFailure(0, name)) {
       await xddSleep(XDD_READ_BACKOFF_MS[netTry]);
@@ -1575,6 +1587,7 @@ async function sbFetch(path, opts, _retried) {
     throw xddMakeError(0, null, '网络错误');
   }
   if (timer) clearTimeout(timer);
+  xddIdxClearAfter();   // [r2c L7c] 收到响应（成功 / 失败 / 401）：再清一次
   if (r.status === 401) {
     var b401 = await xddReadJson(r);
     if (!_retried) {
@@ -1674,8 +1687,10 @@ async function sbSoftDelete(table, id, reason) {
   if (!why) throw xddMakeError(400, null, '删除原因不能为空');
   return sbUpdateStrict(table, id, {deleted_at: new Date().toISOString(), delete_reason: why});
 }
-async function sbRpc(fn, args) {
-  var r = await sbFetch('/rest/v1/rpc/' + fn, {method: 'POST', body: JSON.stringify(args || {})});
+async function sbRpc(fn, args, rpcOpts) {
+  var fo = {method: 'POST', body: JSON.stringify(args || {})};
+  if (rpcOpts && rpcOpts.keepIdxCache === true) fo.keepIdxCache = true;   // [r2] 仅显式声明的只读 RPC 保留搜索索引缓存
+  var r = await sbFetch('/rest/v1/rpc/' + fn, fo);
   return xddReadJson(r);
 }
 
@@ -3271,28 +3286,21 @@ var _custSearchDebounce = null;
 // filtering now happens in the database and only the matching page ever reaches
 // the browser. See the 2026-08-02/09-15 review report for why this changed.)
 // [FIX 2026-12-14 搜索关键字不进网址] GET 网址会被网关日志记录（含护照号）。关键字不再拼进任何网址：
-// 只用非敏感条件（deleted_at / 月份 / 项目 / 状态 + 同一排序）从 v_customers 拉最少列，在浏览器里按与原
-// PostgREST or=(name|passport|agent|project).ilike.*关键字* 完全相同的语义过滤（见 xddCustIlikeRegex），再按 id 取当前页。
+// 只用非敏感条件（deleted_at / 月份 / 项目 / 状态 + 同一排序）从 v_customers 拉最少列，在浏览器里按
+// name / passport / agent / project 做「包含」过滤（大小写不敏感；% _ \ 按普通字符，见 xddCustLiteralContains），再按 id 取当前页。
+// 注意：与 PR #9 之前的 ILIKE 通配符语义不同——含 % _ \ 的关键字按字面匹配（COCO 决定，与 r5.1 一致）。
 function xddCustKeywordEsc() {
   var keyword = ((document.getElementById('cust-search') || {}).value || '').trim();
   return keyword ? keyword.replace(/[,()*]/g, ' ').trim() : '';   // 与原实现相同的清洗
 }
-// PG ILIKE（ICU / UTF-8）：先把字符串和模式都转小写，再做 LIKE：% 任意串，_ 任意单个字符，反斜杠转义下一个字符。
-function xddCustIlikeRegex(pattern) {
-  var ch = Array.from(String(pattern).toLowerCase()), out = '';
-  var lit = function(c) { return c.replace(/[\\^$.*+?()[\]{}|\/]/g, '\\$&'); };
-  for (var i = 0; i < ch.length; i++) {
-    if (ch[i] === '\\') { i++; if (i < ch.length) out += lit(ch[i]); }
-    else if (ch[i] === '%') out += '[\\s\\S]*';
-    else if (ch[i] === '_') out += '[\\s\\S]';
-    else out += lit(ch[i]);
-  }
-  return new RegExp('^' + out + '$', 'u');
+// [a0 2026-12-15] % _ \ 一律按普通字符处理（与 r5.1 一致）：关键字只做「包含」匹配，不再解释通配符，搜「_」不会匹配全部。
+function xddCustLiteralContains(hay, needleLower) {
+  return String(hay).toLowerCase().indexOf(needleLower) !== -1;
 }
 function xddCustKeywordFilter(rows, esc) {
-  var re = xddCustIlikeRegex('%' + esc + '%');
+  var needle = String(esc).toLowerCase();
   return (rows || []).filter(function(r) {
-    return ['name', 'passport', 'agent', 'project'].some(function(k) { return r[k] != null && re.test(String(r[k]).toLowerCase()); });
+    return ['name', 'passport', 'agent', 'project'].some(function(k) { return r[k] != null && xddCustLiteralContains(r[k], needle); });
   });
 }
 function xddCustFilterParts() {   // 非敏感筛选（与原实现相同的参数与编码）
@@ -3303,9 +3311,161 @@ function xddCustFilterParts() {   // 非敏感筛选（与原实现相同的参�
   else if (_custFilterStatus !== '全部') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   return parts;
 }
-async function fetchCustPageByKeyword(offset, esc) {
+// ── [a0 2026-12-15] 搜索索引：按 customer_no 分段并行拉取 + 15 秒内存缓存 ──
+// 根因：v_customers 每页都要整体重算，offset 翻页越往后越慢；串行 6 页 ≈ 11–14 秒。
+// 做法：先取当前筛选下最大的 customer_no，再按编号区间分段并行（customer_no 为 integer 且唯一，
+// 段宽 1000 ⇒ 每段最多 1000 行 = PostgREST max_rows，不会被静默截断）。网址里只有数字与固定列名，关键字不进网址。
+var XDD_CUST_IDX_SEG_WIDTH = 1000;    // = SB_PAGE_SIZE = pgrst.db_max_rows
+var XDD_CUST_IDX_CONCURRENCY = 6;     // 最多同时 6 个分段请求
+var XDD_CUST_IDX_TTL_MS = 15000;      // (a') 缓存有效期 15 秒
+var XDD_CUST_IDX_SELECT = 'id,customer_no,name,passport,agent,project';   // 原 5 列 + 排序用 customer_no（非敏感）
+// [r2] 缓存整体封装在一个闭包里：store / gen / 数据时间都不对外暴露，也不挂到 window。
+// 对外只暴露 5 个函数：xddCustIdxCacheClear / xddCustIdxGet / xddCustIdxMarkDupCheck / xddCustIdxClearAge / xddCustIdxRenderAge。
+// 键 = 用户 id + 角色 + 筛选条件，不含关键字。
+var xddCustIdxCacheClear, xddCustIdxGet, xddCustIdxMarkDupCheck, xddCustIdxClearAge, xddCustIdxRenderAge;
+(function() {
+  var store = new Map();
+  var gen = 0;                  // [r2 C2] 每次清空缓存 +1；加载期间 gen 变化 ⇒ 结果不写回缓存
+  var dupCheckBypass = false;   // 搜索框获得焦点（开单前查重的入口）后的下一次索引读取绕过缓存
+  var age = {at: null};
+  xddCustIdxCacheClear = function() { store.clear(); gen++; };
+  function key(parts) {
+    var uid = (xddSession && xddSession.user && xddSession.user.id) || (xddRole && xddRole.user_id) || '';
+    var role = (xddRole && xddRole.role) || '';
+    return JSON.stringify([String(uid), String(role), parts]);
+  }
+  function renderAge() {
+    var el = document.getElementById('cust-data-age');
+    if (!el) return;
+    if (age.at == null) { el.style.display = 'none'; el.textContent = ''; return; }
+    var sec = Math.max(0, Math.floor((Date.now() - age.at) / 1000));
+    el.style.display = '';
+    el.textContent = '数据时间 ' + sec + ' 秒前';
+  }
+  xddCustIdxRenderAge = renderAge;
+  xddCustIdxClearAge = function() { age = {at: null}; renderAge(); };
+  xddCustIdxMarkDupCheck = function() { dupCheckBypass = true; };
+  function setAge(at) { age = {at: at}; renderAge(); }
+  function getFresh(k) {
+    var e = store.get(k);
+    if (!e) return null;
+    if (Date.now() - e.at >= XDD_CUST_IDX_TTL_MS) { store.delete(k); return null; }
+    return e;
+  }
+  // [r2 C1] 关键字像护照号 / 证件号：^[A-Za-z]{0,3}\d[\dA-Za-z]{4,}$，或含 5 位以上连续数字。
+  // [r2c] 再加：含 4 位以上连续数字（/\d{4,}/），如 PD8888、8888；年份类项目名也会因此绕过缓存（可接受）。
+  // 只在浏览器里判断，结果不进网址、不进缓存键。
+  function looksLikeDocNo(kw) {
+    var s = String(kw || '').trim();
+    if (!s) return false;
+    return /^[A-Za-z]{0,3}\d[\dA-Za-z]{4,}$/.test(s) || /\d{5,}/.test(s) || /\d{4,}/.test(s);
+  }
+  // [r2] 总数核对失败自动重试 1 次，再失败才抛给用户
+  async function loadWithRetry(base) {
+    try { return await xddCustIdxLoadFresh(base); }
+    catch (e) {
+      if (!e || e.xddIdxCountMismatch !== true) throw e;
+      return await xddCustIdxLoadFresh(base);
+    }
+  }
+  xddCustIdxGet = async function(base, opts) {
+    var k = key(base);
+    var dup = dupCheckBypass; dupCheckBypass = false;
+    var bypass = !!(opts && opts.bypassCache) || dup || looksLikeDocNo(opts && opts.keyword);
+    if (!bypass) {
+      var e = getFresh(k);
+      if (e) { setAge(e.at); return e.rows; }
+    }
+    var g0 = gen;
+    var startedAt = Date.now();
+    var rows = await loadWithRetry(base);
+    if (gen === g0) store.set(k, {rows: rows, at: startedAt});   // [r2 C2] 加载途中被清空过 ⇒ 不写回旧快照
+    setAge(startedAt);                                          // [r2] 数据时间 = 开始加载的时间
+    return rows;
+  };
+})();
+function xddCustIdxMarkMismatch(err) { err.xddIdxCountMismatch = true; return err; }
+function xddCustSearchFocusDupCheck() { xddCustIdxMarkDupCheck(); }   // 开单前查重：聚焦搜索框后的首次搜索绕过缓存
+setInterval(function() { try { xddCustIdxRenderAge(); } catch (e) {} }, 1000);   // 每秒刷新「数据时间 X 秒前」（r1 原有，r2 初稿误删，此处恢复）
+async function xddCustForceRefresh() {
+  xddCustIdxCacheClear();
+  await renderCustPage(1, {bypassCache: true});
+}
+function xddCustIdxCompare(a, b) {   // 与服务端 order=customer_no.desc,id.desc 相同
+  var an = a.customer_no, bn = b.customer_no;
+  if (an == null && bn != null) return -1;   // DESC 默认 NULLS FIRST
+  if (bn == null && an != null) return 1;
+  if (an != null && bn != null && an !== bn) return bn - an;
+  var ai = String(a.id), bi = String(b.id);
+  return ai < bi ? 1 : ai > bi ? -1 : 0;
+}
+async function xddCustIdxRunPool(tasks, limit) {
+  var results = new Array(tasks.length), next = 0, failed = null;
+  async function worker() {
+    while (next < tasks.length && !failed) {
+      var i = next++;
+      try { results[i] = await tasks[i](); } catch (e) { failed = failed || e; }
+    }
+  }
+  var ws = [];
+  for (var w = 0; w < Math.min(limit, tasks.length); w++) ws.push(worker());
+  await Promise.all(ws);
+  if (failed) throw failed;
+  return results;
+}
+function xddCustIdxSegments(maxNo, width) {
+  // 边界对齐到 width 的整数倍：首段 customer_no < W（开区间，覆盖 min 以下，含负数），
+  // 中间段 gte.kW & lt.(k+1)W，末段 customer_no >= kW（开区间，覆盖 max 以上，含拉取期间新增的更大编号）
+  var segs = [];
+  if (maxNo == null || maxNo < width) { segs.push({lo: null, hi: null}); return segs; }   // 单段：两端都开
+  var lastLo = Math.floor(maxNo / width) * width;
+  segs.push({lo: null, hi: width});
+  for (var lo = width; lo < lastLo; lo += width) segs.push({lo: lo, hi: lo + width});
+  segs.push({lo: lastLo, hi: null});
+  return segs;
+}
+async function xddCustIdxFetchSegment(base, seg) {
+  var parts = ['select=' + XDD_CUST_IDX_SELECT].concat(base);
+  if (seg.lo != null) parts.push('customer_no=gte.' + seg.lo);
+  if (seg.hi != null) parts.push('customer_no=lt.' + seg.hi);
+  var r = await sbFetch('/rest/v1/v_customers?' + parts.join('&'), {headers: {'Prefer': 'count=exact'}});
+  var rows = await xddReadJson(r);
+  if (!Array.isArray(rows)) throw xddMakeError(500, null, '搜索索引分段返回格式异常，已中止');
+  var cr = r.headers.get('content-range'), total = null;
+  if (cr && cr.indexOf('/') !== -1 && cr.split('/')[1] !== '*') total = parseInt(cr.split('/')[1], 10);
+  if (rows.length > XDD_CUST_IDX_SEG_WIDTH) throw xddMakeError(500, null, '搜索索引分段超过段宽，已中止');
+  if (total === null || isNaN(total)) throw xddMakeError(500, null, '搜索索引分段缺少总数，无法确认完整，已中止');
+  if (total !== rows.length) throw xddCustIdxMarkMismatch(xddMakeError(500, null, '搜索索引分段未完整加载（' + rows.length + '/' + total + '），已中止'));
+  return rows;
+}
+async function xddCustIdxLoadFresh(base) {
+  // [r2] 1) 一个请求同时取最大编号与当前筛选下的总行数（select=customer_no + limit=1 + count=exact）；
+  // base 已含 order=customer_no.desc,id.desc，不再重复加 order。
+  var head = await sbFetch('/rest/v1/v_customers?' + ['select=customer_no', 'limit=1'].concat(base).join('&'), {headers: {'Prefer': 'count=exact'}});
+  var top = await xddReadJson(head);
+  var cr = head.headers.get('content-range'), total = null;
+  if (cr && cr.indexOf('/') !== -1 && cr.split('/')[1] !== '*') total = parseInt(cr.split('/')[1], 10);
+  if (total === null || isNaN(total)) throw xddMakeError(500, null, '搜索索引缺少总数，无法确认完整，已中止');
+  if (!Array.isArray(top)) throw xddMakeError(500, null, '搜索索引返回格式异常，已中止');
+  if (total === 0) return [];
+  var maxNo = top.length ? top[0].customer_no : null;
+  if (maxNo != null && (typeof maxNo !== 'number' || !isFinite(maxNo) || Math.floor(maxNo) !== maxNo)) throw xddMakeError(500, null, '客户编号不是整数，已中止');
+  var segs = xddCustIdxSegments(maxNo, XDD_CUST_IDX_SEG_WIDTH);
+  if (segs.length > SB_MAX_PAGES) throw xddMakeError(500, null, '搜索索引分段超过安全上限，已中止');
+  var tasks = segs.map(function(sg) { return function() { return xddCustIdxFetchSegment(base, sg); }; });
+  var parts = await xddCustIdxRunPool(tasks, XDD_CUST_IDX_CONCURRENCY);
+  var all = [], seen = {};
+  parts.forEach(function(rows) { rows.forEach(function(r) {
+    if (seen[r.id]) throw xddCustIdxMarkMismatch(xddMakeError(500, null, '搜索索引分段出现重复行，已中止'));
+    seen[r.id] = 1; all.push(r);
+  }); });
+  if (all.length !== total) throw xddCustIdxMarkMismatch(xddMakeError(500, null, '搜索索引未完整加载（' + all.length + '/' + total + '），已中止'));
+  all.sort(xddCustIdxCompare);
+  return all;
+}
+async function fetchCustPageByKeyword(offset, esc, opts) {
   var base = ['deleted_at=is.null', 'order=customer_no.desc,id.desc'].concat(xddCustFilterParts());
-  var idx = await sbSelectAllStrict('v_customers', '?select=id,name,passport,agent,project&' + base.join('&'));
+  var idx = await xddCustIdxGet(base, Object.assign({}, opts || {}, {keyword: esc}));
   var hit = xddCustKeywordFilter(idx, esc);
   var ids = hit.slice(offset, offset + CUST_PAGE_SIZE).map(function(r) { return r.id; });
   if (!ids.length) return {rows: [], total: hit.length};
@@ -3329,12 +3489,13 @@ function buildCustQuery(offset) {
   return '?' + parts.join('&');
 }
 
-async function fetchCustPage(offset) {
+async function fetchCustPage(offset, popts) {
   // P0：读脱敏视图 v_customers（携带登录令牌）；失败红字提示
   var query = buildCustQuery(offset);
   try {
     var kwEsc = xddCustKeywordEsc();
-    if (kwEsc) return await fetchCustPageByKeyword(offset, kwEsc);   // 关键字只在浏览器内使用，不进网址
+    if (kwEsc) return await fetchCustPageByKeyword(offset, kwEsc, popts);   // 关键字只在浏览器内使用，不进网址
+    xddCustIdxClearAge();
     var r = await sbFetch('/rest/v1/v_customers' + query, {headers: {'Prefer': 'count=exact'}});
     var rowsOut = await xddReadJson(r);
     var total = 0;
@@ -3355,7 +3516,7 @@ async function renderCustPage(p, opts) {
   var _bg = !!(opts && opts.background); // 回到前台的后台刷新：保留当前列表直到结果可用，便于丢弃时不丢编辑内容
   if (!_bg) tbody.innerHTML = '<tr><td colspan="24" style="text-align:center;color:var(--text-light);padding:24px;">加载中...</td></tr>';
   var offset = (p - 1) * CUST_PAGE_SIZE;
-  var res = await fetchCustPage(offset);
+  var res = await fetchCustPage(offset, opts);
   if (_seq !== _xddCustRenderSeq) return; // 过期返回，丢弃
   if (_bg && typeof xddCustEditBusy === 'function' && xddCustEditBusy()) return; // 请求期间开始编辑：丢弃结果
   _custCurrentPage = p;
@@ -4258,7 +4419,7 @@ async function fetchDashboardSummary(pMonth, pBonus) {
   var summary = await sbRpc('get_dashboard_summary', {
     p_month: xddValidYm(pMonth) || null,
     p_bonus_month: xddValidYm(pBonus) || null
-  });
+  }, {keepIdxCache: true});   // [r2] 只读汇总 RPC，不清搜索索引缓存
   if (!summary || typeof summary !== 'object' || Array.isArray(summary)) {
     throw xddMakeError(500, summary, '仪表盘汇总返回异常');
   }
@@ -4417,7 +4578,7 @@ function xddRefreshCustOnReturn() {
   var ae = document.activeElement;
   if (ae && ae.closest && ae.closest('#cust-tbody')) return; // 正在编辑列表单元格时不刷新，避免丢失未保存输入
   _xddLastCustRefresh = Date.now();
-  if (typeof renderCustPage === 'function') renderCustPage(typeof _custCurrentPage === 'number' ? _custCurrentPage : 1, {background: true});
+  if (typeof renderCustPage === 'function') renderCustPage(typeof _custCurrentPage === 'number' ? _custCurrentPage : 1, {background: true, bypassCache: true});   // [a0] 切回页面的刷新绕过缓存
 }
 document.addEventListener('visibilitychange', xddRefreshCustOnReturn);
 window.addEventListener('pageshow', function(e) { if (e.persisted) { _xddLastCustRefresh = 0; xddRefreshCustOnReturn(); } });

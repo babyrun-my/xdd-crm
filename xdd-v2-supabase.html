@@ -1051,6 +1051,7 @@
         </div>
         <div class="pagination" style="padding:12px 16px;">
           <span id="cust-record-count">共 0 条记录 🔔</span>
+          <span id="cust-finance-sum" style="margin-left:10px;font-size:12px;color:var(--text-light);"></span>
           <div class="page-btns" id="cust-page-btns"></div>
         </div>
       </div>
@@ -3510,9 +3511,12 @@ async function renderCustPage(p, opts) {
   tbody.innerHTML = '';
   if (!res.rows || res.rows.length === 0) {
     tbody.innerHTML = '<tr><td colspan="24" style="text-align:center;color:var(--text-light);padding:24px;font-size:14px;">' + (p === 1 ? '暂无客户数据，点击「新增」添加第一个客户' : '没有更多记录') + '</td></tr>';
+    if (typeof xddRenderCustFinanceSum === 'function') xddRenderCustFinanceSum([]);
   } else {
     // 防御：即使服务端过滤失效（v_customers 对 admin 会返回已删除行），前端也不渲染已软删除的单
-    res.rows.filter(function(r) { return !r.deleted_at; }).forEach(function(r) { buildAndInsertCustRow(r, tbody); });
+    var liveRows = res.rows.filter(function(r) { return !r.deleted_at; });
+    liveRows.forEach(function(r) { buildAndInsertCustRow(r, tbody); });
+    if (typeof xddRenderCustFinanceSum === 'function') xddRenderCustFinanceSum(liveRows);
     renumberRows();
   }
   updatePaginationDisplay();
@@ -3605,6 +3609,104 @@ function updateValidDays(tr) {
 function calcPending(sell, extra, deposit) {
   const n = v => parseFloat(String(v ?? '').replace(/,/g, '')) || 0;
   return n(sell) + n(extra) - n(deposit);
+}
+// 已取消订单：金额字段仍留在原单上供追溯，但不计入任何财务合计。
+function xddIsCancelledOrder(r) {
+  if (!r) return false;
+  if (r.cancelled_at) return true;
+  if (String(r.status == null ? '' : r.status).trim() === '已取消') return true;
+  if (String(r.progress == null ? '' : r.progress).trim() === '已取消') return true;
+  return false;
+}
+function xddFinanceNum(v) { return parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0; }
+function xddSumCustomerFinance(rows) {
+  var out = {count: 0, cancelled_count: 0, price: 0, extra_fee: 0, revenue: 0, cost: 0, profit: 0, share_profit: 0, deposit: 0, unpaid: 0, unpaid_count: 0};
+  (rows || []).forEach(function(r) {
+    if (!r || r.deleted_at) return;
+    if (xddIsCancelledOrder(r)) { out.cancelled_count++; return; }
+    var price = xddFinanceNum(r.price), extra = xddFinanceNum(r.extra_fee), cost = xddFinanceNum(r.cost);
+    var share = xddFinanceNum(r.share_profit), deposit = xddFinanceNum(r.deposit);
+    var unpaid = calcPending(price, extra, deposit);
+    out.count++;
+    out.price += price;
+    out.extra_fee += extra;
+    out.revenue += price + extra;
+    out.cost += cost;
+    out.share_profit += share;
+    out.profit += price - cost - share + extra;
+    out.deposit += deposit;
+    out.unpaid += unpaid;
+    if (unpaid > 0) out.unpaid_count++;
+  });
+  return out;
+}
+function xddExportSummaryRow(rows) {
+  var s = xddSumCustomerFinance(rows);
+  return ['合计', '不含已取消 ' + s.count + ' 单', '', '', '', '', '', '', s.extra_fee, s.deposit, s.unpaid, '', s.price, s.cost, s.profit, s.share_profit, '', '', '', '', '', ''];
+}
+function xddRenderCustFinanceSum(rows) {
+  var el = document.getElementById('cust-finance-sum');
+  if (!el) return;
+  var s = xddSumCustomerFinance(rows);
+  el.textContent = '本页合计（不含已取消）：营业额 ' + s.revenue.toFixed(2) + ' · 待付款 ' + s.unpaid.toFixed(2);
+}
+function xddBuildDashboardSummaryFromRows(rows, pMonth, pBonus) {
+  var today = xddTodayMYT();
+  var month = (typeof xddValidYm === 'function' && xddValidYm(pMonth)) || today.slice(0, 7);
+  var bonus = (typeof xddValidYm === 'function' && xddValidYm(pBonus)) || month;
+  var yest = '';
+  try {
+    var d = new Date(today + 'T00:00:00+08:00');
+    d = new Date(d.getTime() - 86400000);
+    yest = xddTodayMYT(d);
+  } catch (e) { yest = ''; }
+  var sum = {
+    as_of_date: today, month: month, bonus_month: bonus, months: [],
+    total_customers: 0, incomplete_count: 0, completed_count: 0, cancelled_count: 0,
+    today_count: 0, yesterday_count: 0, today_profit_rm: 0, today_profit_rmb: 0,
+    month_customers: 0, month_rev_rm: 0, month_rev_rmb: 0, month_profit_rm: 0, month_profit_rmb: 0,
+    pending_submit: 0, pending_docs: 0, pending_review: 0,
+    payment_due_count: 0, payment_due_rm: 0, payment_due_rmb: 0,
+    bonus_pool_rm: 0, bonus_pool_rmb: 0, expire_30: 0, expire_60: 0, expire_90: 0
+  };
+  var months = {};
+  var bonusProfitRm = 0, bonusProfitRmb = 0;
+  (rows || []).forEach(function(r) {
+    if (!r || r.deleted_at) return;
+    var ym = String(r.submit_date || '').slice(0, 7);
+    if (ym.length === 7) months[ym] = 1;
+    sum.total_customers++;
+    if (r.status === '未完成') sum.incomplete_count++;
+    if (r.status === '已完成') sum.completed_count++;
+    if (xddIsCancelledOrder(r)) sum.cancelled_count++;
+    if (r.submit_date === today) sum.today_count++;
+    if (yest && r.submit_date === yest) sum.yesterday_count++;
+    if (ym === month) sum.month_customers++;
+    if (r.progress === '待递交') sum.pending_submit++;
+    if (r.progress === '待补资料') sum.pending_docs++;
+    if (r.progress === '审批中') sum.pending_review++;
+    if (xddIsCancelledOrder(r)) return;
+    var price = xddFinanceNum(r.price), cost = xddFinanceNum(r.cost);
+    var profit = price - cost;
+    var unpaid = calcPending(r.price, r.extra_fee, r.deposit);
+    var rmb = r.cost_type === 'RMB';
+    if (r.submit_date === today) { if (rmb) sum.today_profit_rmb += profit; else sum.today_profit_rm += profit; }
+    if (ym === month) {
+      if (rmb) { sum.month_rev_rmb += price; sum.month_profit_rmb += profit; }
+      else { sum.month_rev_rm += price; sum.month_profit_rm += profit; }
+    }
+    if (unpaid > 0) {
+      sum.payment_due_count++;
+      if (rmb) sum.payment_due_rmb += unpaid; else sum.payment_due_rm += unpaid;
+    }
+    if (r.status === '已完成' && ym === bonus) {
+      if (rmb) bonusProfitRmb += profit; else bonusProfitRm += profit;
+    }
+  });
+  sum.months = Object.keys(months).sort().reverse();
+  sum.bonus_pool_rm = Math.floor(bonusProfitRm * 0.1 + 0.5);
+  sum.bonus_pool_rmb = Math.floor(bonusProfitRmb * 0.1 + 0.5);
+  return sum;
 }
 // 表单只读展示：>0 橙色「待收」/ =0 绿色「已结清」/ <0 蓝色「多付」；amt=null 表示尚无输入
 function applyPendingStyle(el, hintEl, amt) {
@@ -4028,7 +4130,7 @@ async function fetchAllMatchingForExport() {
   var rows = await sbSelectAllStrict('v_customers', '?' + parts.join('&')); // 失败即抛出 → 不导出残缺数据
   if (esc) rows = xddCustKeywordFilter(rows, esc);
   var total = rows.length;
-  return rows.map(function(r, i) {
+  var mapped = rows.map(function(r, i) {
     var price = parseFloat(r.price) || 0;
     var cost = parseFloat(r.cost) || 0;
     return [
@@ -4056,6 +4158,8 @@ async function fetchAllMatchingForExport() {
       r.status || ''
     ];
   });
+  mapped._xddSourceRows = rows;
+  return mapped;
 }
 
 async function downloadCSV() {
@@ -4067,6 +4171,11 @@ async function downloadCSV() {
       return '"' + String(v).replace(/"/g, '""') + '"';
     }).join(','));
   });
+  if (rows._xddSourceRows && typeof xddExportSummaryRow === 'function') {
+    lines.push(xddExportSummaryRow(rows._xddSourceRows).map(function(v) {
+      return '"' + String(v).replace(/"/g, '""') + '"';
+    }).join(','));
+  }
   var blob = new Blob(['﻿' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
   var a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -4082,6 +4191,9 @@ async function downloadExcel() {
   rows.forEach(function(row) {
     html += '<tr>' + row.map(function(v){ return '<td>' + v + '</td>'; }).join('') + '</tr>';
   });
+  if (rows._xddSourceRows && typeof xddExportSummaryRow === 'function') {
+    html += '<tr>' + xddExportSummaryRow(rows._xddSourceRows).map(function(v){ return '<td>' + v + '</td>'; }).join('') + '</tr>';
+  }
   html += '</table></body></html>';
   var blob = new Blob([html], {type: 'application/vnd.ms-excel;charset=utf-8'});
   var a = document.createElement('a');
@@ -4449,7 +4561,13 @@ async function loadDashboardStatsFromSupabase() {
       applyDashboardSummary(summary, requested);
     } catch (e) {
       if (gen !== _dashReqGen) return;
-      xddShowError('加载仪表盘失败：' + xddErrorText(e), {retry: function() { loadDashboardStatsFromSupabase(); }});
+      try {
+        var fbRows = await sbSelectAllStrict('v_customers', '?deleted_at=is.null&order=customer_no.desc,id.desc');
+        if (gen !== _dashReqGen) return;
+        applyDashboardSummary(xddBuildDashboardSummaryFromRows(fbRows, pMonth, pBonus), requested);
+      } catch (e2) {
+        xddShowError('加载仪表盘失败：' + xddErrorText(e), {retry: function() { loadDashboardStatsFromSupabase(); }});
+      }
     } finally {
       if (_dashInflightKey === key) { _dashInflight = null; _dashInflightKey = ''; }
     }

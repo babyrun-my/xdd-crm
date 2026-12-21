@@ -448,12 +448,21 @@
     border-radius: 8px 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text-light);
   }
   .input-group .form-input { border-radius: 0 8px 8px 0; }
-  .form-hint { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+  .form-hint { font-size: 12px; color: var(--text-light); margin-top: 4px; line-height: 1.45; word-break: break-word; }
   .form-footer {
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
     margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border);
   }
-  .form-notice { font-size: 12px; color: var(--text-light); display: flex; align-items: center; gap: 5px; }
+  .form-notice { font-size: 12px; color: var(--text-light); display: flex; align-items: center; gap: 5px; line-height: 1.45; }
+  .form-footer-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .form-input.xdd-missing, select.form-input.xdd-missing {
+    border-color: #DC2626 !important;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16);
+  }
+  #add-required-error {
+    display: none; color: #B91C1C; font-size: 13px; font-weight: 700;
+    line-height: 1.5; margin: 0 0 14px; word-break: break-word;
+  }
 
   /* ── PROJECT TABLE ── */
   .proj-table table { min-width: 600px; }
@@ -479,8 +488,12 @@
 
   /* ── PAGINATION ── */
   .pagination {
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
     padding: 12px 0; color: var(--text-light); font-size: 13px;
+  }
+  #cust-finance-sum {
+    display: block; max-width: 100%; white-space: pre-line; line-height: 1.5;
+    word-break: break-word; font-size: 12px; color: var(--text-light);
   }
   .page-btns { display: flex; gap: 4px; }
   .page-btn {
@@ -574,6 +587,10 @@
     .dash-pending-pay { grid-template-columns: 1fr; }
     .dash-pending-pay > .section-card { margin-bottom: 0; }
     .topbar .logo-text { font-size: 12px; }
+    .form-wrap { padding: 20px 14px; }
+    .form-footer { flex-direction: column; align-items: stretch; }
+    .form-footer-actions { width: 100%; }
+    .form-footer-actions .btn-primary, .form-footer-actions .btn-secondary { flex: 1 1 140px; justify-content: center; }
   }
   @media(max-width:420px) {
     .bnav-item { font-size: 9px; }
@@ -1051,7 +1068,7 @@
         </div>
         <div class="pagination" style="padding:12px 16px;">
           <span id="cust-record-count">共 0 条记录 🔔</span>
-          <span id="cust-finance-sum" style="margin-left:10px;font-size:12px;color:var(--text-light);"></span>
+          <span id="cust-finance-sum"></span>
           <div class="page-btns" id="cust-page-btns"></div>
         </div>
       </div>
@@ -1076,6 +1093,10 @@
           <div class="form-label">护照号 <span class="required">*</span></div>
           <input class="form-input" type="text" placeholder="请输入护照号">
           <div class="form-hint">或通过上传护照自动识别</div>
+        </div>
+        <div class="form-row">
+          <div class="form-label">跟进人 <span class="required">*</span></div>
+          <input id="add-followup" class="form-input" type="text" placeholder="请输入跟进人" autocomplete="off">
         </div>
         <div class="form-row">
           <div class="form-label">项目内容 <span class="required">*</span></div>
@@ -1130,12 +1151,17 @@
           </div>
         </div>
         <div class="form-row">
-          <div class="form-label">代理负责人 <span class="required">*</span></div>
-          <input class="form-input" type="text" placeholder="请输入代理负责人">
+          <div class="form-label">代理名字 <span class="required">*</span></div>
+          <input id="add-agent" class="form-input" type="text" placeholder="无代理/直客填「直客」" autocomplete="off">
+          <div class="form-hint">无代理/直客填「直客」</div>
         </div>
         <div class="form-row">
           <div class="form-label">Pass To <span class="required">*</span></div>
-          <input id="add-passto" class="form-input" type="text" placeholder="请填写 Pass To（交接人）">
+          <input id="add-passto" class="form-input" type="text" list="add-passto-list" placeholder="请填写 Pass To，暂未确定可填「待静香报」" autocomplete="off">
+          <datalist id="add-passto-list">
+            <option value="待静香报"></option>
+          </datalist>
+          <div class="form-hint">不能留空。暂未确定交接人时可填「待静香报」。</div>
         </div>
         <div class="form-row xdd-cost-only">
           <div class="form-label">本钱 <span class="required">*</span></div>
@@ -1145,11 +1171,13 @@
           <div class="form-label">支付方式</div>
           <input class="form-input" type="text" placeholder="请填写支付方式，例如 Transfer / Cash / Wechat">
         </div>
+        <div id="add-required-error" role="alert"></div>
         <div class="form-footer">
-          <div class="form-notice">ℹ️ 除支付方式外，其它栏位为必填，填写完成后才能保存客户</div>
-          <div style="display:flex;gap:10px">
+          <div class="form-notice">ℹ️ 跟进人、项目内容、代理名字、Pass To 为新增必填。无代理/直客填「直客」；Pass To 暂未确定可填「待静香报」。</div>
+          <div class="form-footer-actions">
             <button class="btn-secondary" onclick="clearAddForm();showPage('customers',null)">取消</button>
-            <button class="btn-primary" onclick="saveNewCustomer()">保存客户</button>
+            <button class="btn-primary" id="add-save-btn" onclick="saveNewCustomer(false)">保存客户</button>
+            <button class="btn-primary" id="add-save-next-btn" onclick="saveNewCustomer(true)">保存并新增下一位</button>
           </div>
         </div>
       </div>
@@ -1748,7 +1776,7 @@ function xddPickCustFields(d) {
   var o = {}; keys.forEach(function(k) { o[k] = (d[k] === undefined) ? null : d[k]; }); return o;
 }
 // ── V1.1 生命周期：确认交付 / 确认收款登账（列名与线上 guard_customers_lifecycle 严格一致）──
-// 交付：staff / admin → 写入 delivered_at；缺预计出件日时一并写入 expected_delivery_date（默认今天 MYT，可改）
+// 交付：staff / admin / assistant_service → RPC rpc_assistant_confirm_delivery（不传 p_delivered_at，由服务端 now() 打时间）
 // 登账：仅 admin → PATCH customers {payment_ref, payment_confirmed_at, status:'已完成'}；未收清 / 未交付 / 缺回单号由前端先提示，数据库门禁仍硬拦截
 const XDD_LIFECYCLE_COLS = ['expected_delivery_date', 'delivered_at', 'payment_confirmed_at', 'payment_ref'];
 function xddCanConfirmDelivery() { return !!(xddRole && (xddRole.role === 'admin' || xddRole.role === 'staff')); }
@@ -1872,16 +1900,28 @@ async function xddConfirmDeliveryForRow(tr, btn) {
   if (o.delivered_at) { xddShowLifecycleMsg('该订单已确认交付，无需重复操作。', false); return true; }
   var eta = xddReadEtaInput(o.expected_delivery_date || xddTodayMYT());
   if (!xddValidYmd(eta)) { xddShowLifecycleMsg('预计出件日格式应为 YYYY-MM-DD', true); return false; }
-  var payload = {delivered_at: new Date().toISOString()};
-  if (!o.expected_delivery_date || String(o.expected_delivery_date) !== eta) payload.expected_delivery_date = eta;
   if (btn) btn.disabled = true;
   try {
-    await sbUpdateStrict('customers', id, payload);
-    if (tr) tr._xddOrig = Object.assign({}, o, payload);
+    // 不传 p_delivered_at：服务端用 now()；RPC 内 COALESCE 原预计出件日，不覆盖已有日期
+    var result = await sbRpc('rpc_assistant_confirm_delivery', {
+      p_customer_id: id,
+      p_expected_delivery_date: eta || null
+    });
+    var st = result && result.status;
+    if (st !== 'delivered' && st !== 'already_delivered') {
+      throw xddMakeError(500, result, '确认交付返回异常');
+    }
+    if (tr) {
+      tr._xddOrig = Object.assign({}, o, {
+        delivered_at: (result && result.delivered_at) || o.delivered_at || new Date().toISOString(),
+        expected_delivery_date: (result && result.expected_delivery_date) || o.expected_delivery_date || eta
+      });
+    }
     var modal = document.getElementById('edit-cust-modal');
     if (modal && modal.style.display === 'flex' && typeof xddRenderEditLifecyclePanel === 'function') xddRenderEditLifecyclePanel(tr);
-    else if (typeof loadCustomersFromSupabase === 'function') await loadCustomersFromSupabase();
-    xddShowLifecycleMsg('已确认交付。接下来请核对实收，填写银行回单号后结案。', false);
+    if (typeof loadCustomersFromSupabase === 'function') await loadCustomersFromSupabase();
+    if (st === 'already_delivered') xddShowLifecycleMsg('该订单此前已确认交付，状态已刷新。', false);
+    else xddShowLifecycleMsg('已确认交付。接下来请核对实收，填写银行回单号后结案。', false);
     return true;
   } catch (e) {
     xddShowLifecycleMsg('确认交付失败：' + xddErrorText(e), true);
@@ -2952,20 +2992,85 @@ function statusSelectHtml(val) {
 
 
 var _savingCustomer = false; // submit lock
-async function saveNewCustomer() {
+var _saveNewCustomerAndNext = false;
+function xddNewOrderRequiredFields() {
+  return [
+    {key: 'followup', label: '跟进人', el: document.getElementById('add-followup')},
+    {key: 'project', label: '项目内容', el: document.getElementById('add-proj-sel')},
+    {key: 'agent', label: '代理名字', el: document.getElementById('add-agent')},
+    {key: 'pass_to', label: 'Pass To', el: document.getElementById('add-passto')}
+  ];
+}
+function xddClearNewOrderRequiredMarks() {
+  xddNewOrderRequiredFields().forEach(function(f) {
+    if (f.el) f.el.classList.remove('xdd-missing');
+  });
+  var err = document.getElementById('add-required-error');
+  if (err) { err.style.display = 'none'; err.textContent = ''; }
+}
+function xddBindNewOrderRequiredClear() {
+  xddNewOrderRequiredFields().forEach(function(f) {
+    if (!f.el || f.el.getAttribute('data-xdd-req-bound') === '1') return;
+    f.el.setAttribute('data-xdd-req-bound', '1');
+    var clearIfFilled = function() {
+      if (String(f.el.value || '').trim()) {
+        f.el.classList.remove('xdd-missing');
+        var missing = xddNewOrderRequiredFields().filter(function(x) { return !x.el || !String(x.el.value || '').trim(); });
+        var err = document.getElementById('add-required-error');
+        if (!missing.length) {
+          if (err) { err.style.display = 'none'; err.textContent = ''; }
+        } else if (err && err.style.display !== 'none') {
+          err.textContent = '请填写必填项：' + missing.map(function(x) { return x.label; }).join('、');
+        }
+      }
+    };
+    f.el.addEventListener('input', clearIfFilled);
+    f.el.addEventListener('change', clearIfFilled);
+  });
+}
+function xddValidateNewOrderRequired() {
+  xddBindNewOrderRequiredClear();
+  var missing = [];
+  xddNewOrderRequiredFields().forEach(function(f) {
+    var empty = !f.el || !String(f.el.value || '').trim();
+    if (f.el) f.el.classList.toggle('xdd-missing', empty);
+    if (empty) missing.push(f);
+  });
+  var err = document.getElementById('add-required-error');
+  if (!missing.length) {
+    if (err) { err.style.display = 'none'; err.textContent = ''; }
+    return true;
+  }
+  if (err) {
+    err.style.display = 'block';
+    err.textContent = '请填写必填项：' + missing.map(function(f) { return f.label; }).join('、');
+  }
+  if (missing[0] && missing[0].el) try { missing[0].el.focus(); } catch (e) {}
+  return false;
+}
+function xddSetAddSaveButtons(disabled, saving) {
+  var saveBtn = document.getElementById('add-save-btn');
+  var nextBtn = document.getElementById('add-save-next-btn');
+  if (saveBtn) { saveBtn.disabled = !!disabled; saveBtn.textContent = saving ? '保存中...' : '保存客户'; }
+  if (nextBtn) { nextBtn.disabled = !!disabled; nextBtn.textContent = saving ? '保存中...' : '保存并新增下一位'; }
+}
+async function saveNewCustomer(andNext) {
+  _saveNewCustomerAndNext = !!andNext;
+  // 新增硬拦截：4 项 trim 后必须非空；失败时绝不发写入请求，也不进入「新增下一位」
+  if (!xddValidateNewOrderRequired()) return;
   if (_savingCustomer) return; // prevent duplicate submissions
   _savingCustomer = true;
-  const saveBtn = document.querySelector('#page-addcustomer .btn-primary');
-  if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '保存中...'; }
+  xddSetAddSaveButtons(true, true);
 
   const name = document.querySelector('#page-addcustomer input[placeholder="请输入护照名字"]')?.value.trim();
   const passport = document.querySelector('#page-addcustomer input[placeholder="请输入护照号"]')?.value.trim();
+  const followup = (document.getElementById('add-followup')?.value || '').trim();
   const project = document.getElementById('add-proj-sel')?.value;
   const depositCur = document.getElementById('deposit-cur')?.value || 'RM';
   const deposit = document.getElementById('deposit-amt')?.value.trim();
   const priceCur = document.getElementById('price-cur')?.value || 'RM';
   const price = document.getElementById('price-amt')?.value.trim();
-  const agent = document.querySelector('#page-addcustomer input[placeholder="请输入代理负责人"]')?.value.trim();
+  const agent = (document.getElementById('add-agent')?.value || '').trim();
   const pay = document.querySelector('#page-addcustomer input[placeholder="请填写支付方式，例如 Transfer / Cash / Wechat"]')?.value.trim();
   const passToEl = document.getElementById('add-passto');
   const passTo = passToEl ? passToEl.value.trim() : '';
@@ -2973,25 +3078,18 @@ async function saveNewCustomer() {
   const costRaw = costEl ? costEl.value.trim() : '';
   const costRequired = xddIsAdmin(); // 本钱仅 admin 可见可写；非 admin 由数据库按项目本钱带入
 
-  if (!passTo) {
-    alert('请填写 Pass To（交接人），不能为空');
-    _savingCustomer = false;
-    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
-    if (passToEl) passToEl.focus();
-    return;
-  }
   if (costRequired && costRaw === '') {
     alert('请填写本钱，不能为空');
     _savingCustomer = false;
-    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
+    xddSetAddSaveButtons(false, false);
     if (costEl) costEl.focus();
     return;
   }
 
-  if (!name || !passport || !project || !deposit || !price || !agent) {
+  if (!name || !passport || !project || !deposit || !price || !agent || !followup || !passTo) {
     alert('请填写所有必填项（除支付方式外）');
     _savingCustomer = false;
-    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
+    xddSetAddSaveButtons(false, false);
     return;
   }
 
@@ -3014,14 +3112,14 @@ async function saveNewCustomer() {
   // 前端生成 UUID + Prefer: return=minimal：staff / assistant_service 写入后不会因 RETURNING * 触碰 cost / share_profit 列级权限（42501）
   const todayStr = xddTodayMYT(); // MYT（Asia/Kuala_Lumpur）日期，避免 UTC 0–8 点跨日
   const newCustId = xddUuid();
-  var custData = {id:newCustId, name:name, passport:passport, project:project, agent:agent, deposit:Number(deposit)||0, cost_type:depositCur||'RM', price:Number(price)||0, payment:pay, submit_date:todayStr, progress:'待递交', status:'未完成', pass_to:passTo};
+  var custData = {id:newCustId, name:name, passport:passport, followup:followup, project:project, agent:agent, deposit:Number(deposit)||0, cost_type:depositCur||'RM', price:Number(price)||0, payment:pay, submit_date:todayStr, progress:'待递交', status:'未完成', pass_to:passTo};
   if (costRequired) custData.cost = Number(costRaw);
   try {
     await sbInsert('customers', xddFilterCustomerInsert(custData));
   } catch (e) {
     xddShowError('保存客户失败（未写入数据库，请重试）：' + xddErrorText(e));
     _savingCustomer = false;
-    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
+    xddSetAddSaveButtons(false, false);
     return;
   }
   if (XDD_ENABLE_GAS_SYNC && window.XDD_GAS_SYNC_URL) {
@@ -3055,7 +3153,7 @@ async function saveNewCustomer() {
     <td style="text-align:center;font-weight:600;color:var(--accent);font-size:13px;">${rowCount}</td>
     <td>${name}</td>
     <td>${passport}</td>
-    <td></td>
+    <td>${String(followup).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</td>
     <td><select class="proj-sel" onchange="syncCostFromProject(this)"><option value="">-- 请选择 --</option>${projOpts}</select></td>
     <td>${agent}</td>
     <td>${todayStr}</td>
@@ -3139,7 +3237,7 @@ async function saveNewCustomer() {
   // Unlock submit button
   setTimeout(function() {
     _savingCustomer = false;
-    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存客户'; }
+    xddSetAddSaveButtons(false, false);
   }, 3000);
 
   // Receipt number = this row's displayed No. (matches the customer list, so it can be
@@ -3155,6 +3253,15 @@ async function saveNewCustomer() {
   document.getElementById('r-no').textContent = (_rcptNo && _rcptNo !== '…') ? ('No.' + _rcptNo) : '—';
   if (typeof setReceiptStatusBadge === 'function') setReceiptStatusBadge('待递交');
   _reprintMode = false;
+
+  if (_saveNewCustomerAndNext) {
+    _saveNewCustomerAndNext = false;
+    clearAddForm();
+    showPage('addcustomer', null);
+    showSuccessToast();
+    if (typeof syncDashboard === 'function') syncDashboard();
+    return;
+  }
 
   // Show receipt
   const modal = document.getElementById('receipt-modal');
@@ -3246,6 +3353,7 @@ function clearAddForm() {
   // Clear payment method
   const payEl = document.querySelector('#page-addcustomer input[placeholder="请填写支付方式，例如 Transfer / Cash / Wechat"]');
   if (payEl) payEl.value = '';
+  if (typeof xddClearNewOrderRequiredMarks === 'function') xddClearNewOrderRequiredMarks();
 }
 
 // ── EDIT CUSTOMER MODAL ──
@@ -3619,36 +3727,92 @@ function xddIsCancelledOrder(r) {
   return false;
 }
 function xddFinanceNum(v) { return parseFloat(String(v == null ? '' : v).replace(/,/g, '')) || 0; }
+function xddFinanceCurrency(r) { return (r && r.cost_type === 'RMB') ? 'RMB' : 'RM'; }
+function xddEmptyFinanceBucket() {
+  return {count: 0, price: 0, extra_fee: 0, revenue: 0, cost: 0, profit: 0, share_profit: 0, deposit: 0, unpaid: 0, unpaid_count: 0, cancelled_deposit_count: 0, cancelled_deposit: 0};
+}
+function xddOrderProfit(r) {
+  r = r || {};
+  return xddFinanceNum(r.price) - xddFinanceNum(r.cost) - xddFinanceNum(r.share_profit) + xddFinanceNum(r.extra_fee);
+}
 function xddSumCustomerFinance(rows) {
-  var out = {count: 0, cancelled_count: 0, price: 0, extra_fee: 0, revenue: 0, cost: 0, profit: 0, share_profit: 0, deposit: 0, unpaid: 0, unpaid_count: 0};
+  var out = {count: 0, cancelled_count: 0, RM: xddEmptyFinanceBucket(), RMB: xddEmptyFinanceBucket()};
   (rows || []).forEach(function(r) {
     if (!r || r.deleted_at) return;
-    if (xddIsCancelledOrder(r)) { out.cancelled_count++; return; }
+    var cur = xddFinanceCurrency(r);
+    var bucket = out[cur];
+    if (xddIsCancelledOrder(r)) {
+      out.cancelled_count++;
+      var cancelledDeposit = xddFinanceNum(r.deposit);
+      if (cancelledDeposit > 0) {
+        bucket.cancelled_deposit_count++;
+        bucket.cancelled_deposit += cancelledDeposit;
+      }
+      return;
+    }
     var price = xddFinanceNum(r.price), extra = xddFinanceNum(r.extra_fee), cost = xddFinanceNum(r.cost);
     var share = xddFinanceNum(r.share_profit), deposit = xddFinanceNum(r.deposit);
     var unpaid = calcPending(price, extra, deposit);
     out.count++;
-    out.price += price;
-    out.extra_fee += extra;
-    out.revenue += price + extra;
-    out.cost += cost;
-    out.share_profit += share;
-    out.profit += price - cost - share + extra;
-    out.deposit += deposit;
-    out.unpaid += unpaid;
-    if (unpaid > 0) out.unpaid_count++;
+    bucket.count++;
+    bucket.price += price;
+    bucket.extra_fee += extra;
+    bucket.revenue += price + extra;
+    bucket.cost += cost;
+    bucket.share_profit += share;
+    bucket.profit += price - cost - share + extra;
+    bucket.deposit += deposit;
+    if (unpaid > 0) { bucket.unpaid += unpaid; bucket.unpaid_count++; }
+  });
+  return out;
+}
+function xddCancelledDepositHints(s) {
+  var hints = [];
+  ['RM', 'RMB'].forEach(function(cur) {
+    var b = s && s[cur];
+    if (b && b.cancelled_deposit_count > 0) {
+      hints.push('提示：另有 ' + b.cancelled_deposit_count + ' 笔已取消单含押金 ' + cur + ' ' + b.cancelled_deposit.toFixed(2) + '（待核销/退还）');
+    }
+  });
+  return hints;
+}
+function xddFinanceCurrenciesToShow(s) {
+  var list = [];
+  ['RM', 'RMB'].forEach(function(cur) {
+    var b = s && s[cur];
+    if (!b) return;
+    if (b.count > 0 || b.revenue || b.unpaid || b.price || b.extra_fee || b.deposit || b.cost || b.profit || b.share_profit) list.push(cur);
+  });
+  if (!list.length) list.push('RM');
+  return list;
+}
+function xddExportSummaryRows(rows) {
+  var s = xddSumCustomerFinance(rows);
+  var out = [];
+  xddFinanceCurrenciesToShow(s).forEach(function(cur) {
+    var b = s[cur];
+    out.push(['合计 (' + cur + ')', '不含已取消 ' + b.count + ' 单', '', '', '', '', '', '', b.extra_fee, b.deposit, b.unpaid, cur, b.price, b.cost, b.profit, b.share_profit, '', '', '', '', '', '']);
+  });
+  xddCancelledDepositHints(s).forEach(function(hint) {
+    out.push(['提示', hint, '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
   });
   return out;
 }
 function xddExportSummaryRow(rows) {
-  var s = xddSumCustomerFinance(rows);
-  return ['合计', '不含已取消 ' + s.count + ' 单', '', '', '', '', '', '', s.extra_fee, s.deposit, s.unpaid, '', s.price, s.cost, s.profit, s.share_profit, '', '', '', '', '', ''];
+  var all = xddExportSummaryRows(rows);
+  return all[0] || ['合计 (RM)', '不含已取消 0 单', '', '', '', '', '', '', 0, 0, 0, 'RM', 0, 0, 0, 0, '', '', '', '', '', ''];
 }
 function xddRenderCustFinanceSum(rows) {
   var el = document.getElementById('cust-finance-sum');
   if (!el) return;
   var s = xddSumCustomerFinance(rows);
-  el.textContent = '本页合计（不含已取消）：营业额 ' + s.revenue.toFixed(2) + ' · 待付款 ' + s.unpaid.toFixed(2);
+  var lines = ['本页合计（不含已取消）'];
+  xddFinanceCurrenciesToShow(s).forEach(function(cur) {
+    var b = s[cur];
+    lines.push(cur + '：营业额 ' + b.revenue.toFixed(2) + ' · 待付款 ' + b.unpaid.toFixed(2));
+  });
+  xddCancelledDepositHints(s).forEach(function(hint) { lines.push(hint); });
+  el.textContent = lines.join('\n');
 }
 function xddBuildDashboardSummaryFromRows(rows, pMonth, pBonus) {
   var today = xddTodayMYT();
@@ -3686,14 +3850,16 @@ function xddBuildDashboardSummaryFromRows(rows, pMonth, pBonus) {
     if (r.progress === '待补资料') sum.pending_docs++;
     if (r.progress === '审批中') sum.pending_review++;
     if (xddIsCancelledOrder(r)) return;
-    var price = xddFinanceNum(r.price), cost = xddFinanceNum(r.cost);
-    var profit = price - cost;
+    var price = xddFinanceNum(r.price), extra = xddFinanceNum(r.extra_fee), cost = xddFinanceNum(r.cost);
+    var share = xddFinanceNum(r.share_profit);
+    var revenue = price + extra;
+    var profit = price - cost - share + extra;
     var unpaid = calcPending(r.price, r.extra_fee, r.deposit);
     var rmb = r.cost_type === 'RMB';
     if (r.submit_date === today) { if (rmb) sum.today_profit_rmb += profit; else sum.today_profit_rm += profit; }
     if (ym === month) {
-      if (rmb) { sum.month_rev_rmb += price; sum.month_profit_rmb += profit; }
-      else { sum.month_rev_rm += price; sum.month_profit_rm += profit; }
+      if (rmb) { sum.month_rev_rmb += revenue; sum.month_profit_rmb += profit; }
+      else { sum.month_rev_rm += revenue; sum.month_profit_rm += profit; }
     }
     if (unpaid > 0) {
       sum.payment_due_count++;
@@ -4133,6 +4299,8 @@ async function fetchAllMatchingForExport() {
   var mapped = rows.map(function(r, i) {
     var price = parseFloat(r.price) || 0;
     var cost = parseFloat(r.cost) || 0;
+    var extra = parseFloat(r.extra_fee) || 0;
+    var share = parseFloat(r.share_profit) || 0;
     return [
       (r.customer_no != null ? r.customer_no : ''),
       r.name || '',
@@ -4148,7 +4316,7 @@ async function fetchAllMatchingForExport() {
       r.cost_type || 'RM',
       price,
       cost,
-      price - cost,
+      price - cost - share + extra,
       r.share_profit || 0,
       r.remark || '',
       r.payment || '-',
@@ -4171,10 +4339,12 @@ async function downloadCSV() {
       return '"' + String(v).replace(/"/g, '""') + '"';
     }).join(','));
   });
-  if (rows._xddSourceRows && typeof xddExportSummaryRow === 'function') {
-    lines.push(xddExportSummaryRow(rows._xddSourceRows).map(function(v) {
-      return '"' + String(v).replace(/"/g, '""') + '"';
-    }).join(','));
+  if (rows._xddSourceRows && typeof xddExportSummaryRows === 'function') {
+    xddExportSummaryRows(rows._xddSourceRows).forEach(function(sumRow) {
+      lines.push(sumRow.map(function(v) {
+        return '"' + String(v).replace(/"/g, '""') + '"';
+      }).join(','));
+    });
   }
   var blob = new Blob(['﻿' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
   var a = document.createElement('a');
@@ -4191,8 +4361,10 @@ async function downloadExcel() {
   rows.forEach(function(row) {
     html += '<tr>' + row.map(function(v){ return '<td>' + v + '</td>'; }).join('') + '</tr>';
   });
-  if (rows._xddSourceRows && typeof xddExportSummaryRow === 'function') {
-    html += '<tr>' + xddExportSummaryRow(rows._xddSourceRows).map(function(v){ return '<td>' + v + '</td>'; }).join('') + '</tr>';
+  if (rows._xddSourceRows && typeof xddExportSummaryRows === 'function') {
+    xddExportSummaryRows(rows._xddSourceRows).forEach(function(sumRow) {
+      html += '<tr>' + sumRow.map(function(v){ return '<td>' + v + '</td>'; }).join('') + '</tr>';
+    });
   }
   html += '</table></body></html>';
   var blob = new Blob([html], {type: 'application/vnd.ms-excel;charset=utf-8'});

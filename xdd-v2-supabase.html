@@ -219,10 +219,16 @@
   .search-box input {
     border: none; outline: none; font-size: 13px; color: var(--text); background: transparent; width: 100%;
   }
-  .tab-group { display: flex; background: #F1F5F9; border-radius: 8px; overflow: hidden; }
+  .tab-group {
+    display: flex; background: #F1F5F9; border-radius: 8px;
+    overflow-x: auto; overflow-y: hidden; white-space: nowrap;
+    -webkit-overflow-scrolling: touch; max-width: 100%; flex: 0 1 auto;
+    scrollbar-width: thin;
+  }
   .tab {
     padding: 8px 16px; font-size: 13px; font-weight: 500;
     color: var(--text-light); cursor: pointer; border: none; background: transparent;
+    flex: 0 0 auto; white-space: nowrap; min-height: 36px;
   }
   .tab.active { background: var(--accent); color: white; border-radius: 6px; }
   select.filter-select {
@@ -580,6 +586,16 @@
     .bnav-icon { font-size: 15px; }
     .bnav-center { width: 40px; height: 40px; margin-top: -12px; flex: 0 0 40px; }
     .main { padding-bottom: 96px; }
+  }
+  /* 客户页 5 个筛选标签：窄屏紧凑单行，必要时标签栏自身横向滑动 */
+  @media(max-width:768px) {
+    #page-customers .filter-bar .tab-group { width: 100%; }
+    #page-customers .tab-group .tab {
+      padding: 10px 11px; font-size: 12px; min-height: 40px; min-width: 44px;
+    }
+  }
+  @media(max-width:390px) {
+    #page-customers .tab-group .tab { padding: 10px 9px; font-size: 12px; }
   }
 
   /* ===== LOGIN OVERLAY（P0 登录版：黑 / 白 / 金）===== */
@@ -1017,6 +1033,7 @@
           <button class="tab" onclick="filterByStatus('未完成', this)">未完成</button>
           <button class="tab" onclick="filterByStatus('已完成', this)">已完成</button>
           <button class="tab" onclick="filterByStatus('待递交', this)">待递交</button>
+          <button class="tab" onclick="filterByStatus('待付款', this)">待付款</button>
         </div>
         <select class="filter-select" id="cust-proj-filter" onchange="filterByProject(this.value)"><option value="">项目内容</option></select>
         <select class="filter-select" id="month-filter-sel" onchange="filterByMonth(this.value)"><option value="">月份</option></select>
@@ -3448,13 +3465,27 @@ function xddCustFilterParts() {   // 非敏感筛选（与原实现相同的参�
   if (_custFilterMonth) parts.push('submit_date=like.' + encodeURIComponent(_custFilterMonth + '%'));
   if (_custFilterProject) parts.push('project=eq.' + encodeURIComponent(_custFilterProject));
   if (_custFilterStatus === '待递交') parts.push('progress=eq.' + encodeURIComponent('待递交'));
-  else if (_custFilterStatus !== '全部') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
+  else if (_custFilterStatus !== '全部' && _custFilterStatus !== '待付款') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   return parts;
+}
+// 待付款口径对齐首页卡片，并与财务取消单判断一致：余额 > 0，且排除已取消。
+function xddIsPaymentDueOrder(r) {
+  if (!r || r.deleted_at) return false;
+  if (typeof xddIsCancelledOrder === 'function' && xddIsCancelledOrder(r)) return false;
+  return calcPending(r.price, r.extra_fee, r.deposit) > 0;
+}
+function xddCustApplyClientFilters(rows, esc) {
+  var out = rows || [];
+  if (esc) out = xddCustKeywordFilter(out, esc);
+  if (_custFilterStatus === '待付款') out = out.filter(xddIsPaymentDueOrder);
+  return out;
 }
 async function fetchCustPageByKeyword(offset, esc) {
   var base = ['deleted_at=is.null', 'order=customer_no.desc,id.desc'].concat(xddCustFilterParts());
-  var idx = await sbSelectAllStrict('v_customers', '?select=id,customer_no,name,passport,agent,project&' + base.join('&'));
-  var hit = xddCustKeywordFilter(idx, esc);
+  var cols = 'id,customer_no,name,passport,agent,project';
+  if (_custFilterStatus === '待付款') cols += ',price,extra_fee,deposit,status,progress';
+  var idx = await sbSelectAllStrict('v_customers', '?select=' + cols + '&' + base.join('&'));
+  var hit = xddCustApplyClientFilters(idx, esc);
   var ids = hit.slice(offset, offset + CUST_PAGE_SIZE).map(function(r) { return r.id; });
   if (!ids.length) return {rows: [], total: hit.length};
   var r = await sbFetch('/rest/v1/v_customers?' + ['id=in.(' + ids.join(',') + ')'].concat(base).join('&'));
@@ -3471,7 +3502,7 @@ function buildCustQuery(offset) {
   }
   if (_custFilterStatus === '待递交') {
     parts.push('progress=eq.' + encodeURIComponent('待递交'));
-  } else if (_custFilterStatus !== '全部') {
+  } else if (_custFilterStatus !== '全部' && _custFilterStatus !== '待付款') {
     parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   }
   return '?' + parts.join('&');
@@ -3482,7 +3513,8 @@ async function fetchCustPage(offset) {
   var query = buildCustQuery(offset);
   try {
     var kwEsc = xddCustKeywordEsc();
-    if (kwEsc) return await fetchCustPageByKeyword(offset, kwEsc);   // 关键字只在浏览器内使用，不进网址
+    // 关键字、以及 REST 无法表达的「待付款」计算口径，都走全量索引后在浏览器过滤，避免静默截断。
+    if (kwEsc || _custFilterStatus === '待付款') return await fetchCustPageByKeyword(offset, kwEsc);
     var r = await sbFetch('/rest/v1/v_customers' + query, {headers: {'Prefer': 'count=exact'}});
     var rowsOut = await xddReadJson(r);
     var total = 0;
@@ -4126,9 +4158,10 @@ async function fetchAllMatchingForExport() {
   if (_custFilterMonth) parts.push('submit_date=like.' + encodeURIComponent(_custFilterMonth + '%'));
   if (_custFilterProject) parts.push('project=eq.' + encodeURIComponent(_custFilterProject));
   if (_custFilterStatus === '待递交') parts.push('progress=eq.' + encodeURIComponent('待递交'));
-  else if (_custFilterStatus !== '全部') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
+  else if (_custFilterStatus !== '全部' && _custFilterStatus !== '待付款') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   var rows = await sbSelectAllStrict('v_customers', '?' + parts.join('&')); // 失败即抛出 → 不导出残缺数据
-  if (esc) rows = xddCustKeywordFilter(rows, esc);
+  if (typeof xddCustApplyClientFilters === 'function') rows = xddCustApplyClientFilters(rows, esc);
+  else if (esc) rows = xddCustKeywordFilter(rows, esc);
   var total = rows.length;
   var mapped = rows.map(function(r, i) {
     var price = parseFloat(r.price) || 0;

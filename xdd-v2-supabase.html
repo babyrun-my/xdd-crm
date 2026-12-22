@@ -1792,6 +1792,53 @@ function xddPickCustFields(d) {
   var keys = ['name', 'passport', 'followup', 'project', 'agent', 'submit_date', 'pass_to', 'extra_fee', 'deposit', 'cost_type', 'price', 'cost', 'share_profit', 'remark', 'payment', 'visa_date', 'progress', 'status', 'note', 'expected_delivery_date', 'delivered_at', 'payment_confirmed_at', 'payment_ref', 'lifecycle_enforced'];
   var o = {}; keys.forEach(function(k) { o[k] = (d[k] === undefined) ? null : d[k]; }); return o;
 }
+// 项目下拉：原值即使不在当前启用列表，也追加临时 option 并选中，禁止 <select> 静默变成 ""
+function xddEnsureProjSelectValue(sel, value, suffix) {
+  if (!sel) return;
+  var v = (value === null || value === undefined) ? '' : String(value);
+  if (v) {
+    var found = false;
+    for (var i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === v) { found = true; break; }
+    }
+    if (!found) {
+      var o = document.createElement('option');
+      o.value = v;
+      o.textContent = v + (suffix || '（原项目）');
+      o.style.color = '#9CA3AF';
+      sel.appendChild(o);
+    }
+  }
+  sel.value = v;
+}
+function xddRememberProjSel(sel) {
+  if (sel) sel.dataset.xddPrevProject = sel.value || '';
+}
+function xddRestoreProjSel(sel) {
+  if (!sel) return;
+  var tr = sel.closest ? sel.closest('tr') : null;
+  var restore = sel.dataset.xddPrevProject;
+  if (restore === undefined || restore === null || restore === '') {
+    restore = (tr && tr._xddOrig && tr._xddOrig.project) ? String(tr._xddOrig.project) : '';
+  }
+  xddEnsureProjSelectValue(sel, restore, '（原项目）');
+}
+function xddReadCustNum(tr, raw, key) {
+  var s = String(raw === null || raw === undefined ? '' : raw).replace(/,/g, '').trim();
+  if (s !== '' && isFinite(parseFloat(s))) return parseFloat(s);
+  var orig = tr && tr._xddOrig ? tr._xddOrig[key] : null;
+  if (orig !== null && orig !== undefined && String(orig).trim() !== '' && isFinite(parseFloat(orig))) return parseFloat(orig);
+  return 0;
+}
+// 编辑弹窗打开 / 行内编辑中：禁止重绘客户列表，避免覆盖未保存输入
+function xddCustListRefreshBlocked() {
+  var modal = document.getElementById('edit-cust-modal');
+  if (modal && modal.style.display && modal.style.display !== 'none') return true;
+  if (document.querySelector('#cust-tbody [contenteditable="true"]')) return true;
+  var ae = document.activeElement;
+  if (ae && ae.closest && ae.closest('#cust-tbody')) return true;
+  return false;
+}
 // ── V1.1 生命周期：确认交付 / 确认收款登账（列名与线上 guard_customers_lifecycle 严格一致）──
 // 交付：staff / admin / assistant_service → RPC rpc_assistant_confirm_delivery（不传 p_delivered_at，由服务端 now() 打时间）
 // 登账：仅 admin → PATCH customers {payment_ref, payment_confirmed_at, status:'已完成'}；未收清 / 未交付 / 缺回单号由前端先提示，数据库门禁仍硬拦截
@@ -2300,9 +2347,10 @@ function syncAddProjDropdown() {
     const opt = document.createElement('option');
     opt.value = p.name;
     opt.textContent = p.name;
-    if (p.name === current) opt.selected = true;
     sel.appendChild(opt);
   });
+  // 异步重载选项后必须回填刚才选中的项目；若不在新列表中也保留，避免默默变空
+  if (current) xddEnsureProjSelectValue(sel, current, '（原项目）');
 }
 
 function toggleStatus(id, sel) {
@@ -3195,7 +3243,7 @@ async function saveNewCustomer(andNext) {
     tbody.insertBefore(tr, tbody.firstChild);
     renumberRows();
     // 新增成功后从数据库重拉第 1 页：本页内存里可能残留别处已软删除的单（页面长时间停留不会自动刷新）
-    if (typeof renderCustPage === 'function') { try { await renderCustPage(1); } catch (e) {} }
+    if (typeof renderCustPage === 'function') { try { await renderCustPage(1, {force: true}); } catch (e) {} }
     // Apply editable + recalc
     const EDITABLE = new Set([1,2,3,5,7,8,9,12,13,14,16,17]);
     const PROFIT_TRIGGER = new Set([8,12,13,14]);
@@ -3221,9 +3269,7 @@ async function saveNewCustomer(andNext) {
     }
     if (typeof recalcProfit === 'function') recalcProfit(tr);
     if (typeof recalcBalance === 'function') recalcBalance(tr);
-    // Sync 本钱 from selected project immediately
-    var projSel = tr.querySelector('.proj-sel');
-    if (projSel && typeof syncCostFromProject === 'function') syncCostFromProject(projSel);
+    // 新增已写入本钱，禁止再走「已有客户改项目」确认；取消确认会把项目下拉重置为空
     // Save progress/status changes via unified saveFullRowToStorage
     function saveNewRowStorage() { if (window.saveFullRowToStorage) window.saveFullRowToStorage(tr); }
     var newProgSel = tr.querySelector('.progress-sel');
@@ -3239,10 +3285,8 @@ async function saveNewCustomer(andNext) {
   var _liveNewTr = document.querySelector('#cust-tbody tr[data-sb-id="' + newCustId + '"]');
   if (_liveNewTr && _liveNewTr !== tr) {
     rowRef = _liveNewTr;
-    if (typeof syncCostFromProject === 'function') {
-      var _liveProjSel = rowRef.querySelector('.proj-sel');
-      if (_liveProjSel) syncCostFromProject(_liveProjSel);
-    }
+    var _liveProjSel = rowRef.querySelector('.proj-sel');
+    if (_liveProjSel) xddEnsureProjSelectValue(_liveProjSel, project, '（原项目）');
   }
   try {
     var noRows = await sbSelect('v_customers', '?select=customer_no&id=eq.' + encodeURIComponent(newCustId) + '&limit=1');
@@ -3388,10 +3432,14 @@ function openEditModal(tr) {
   var projSel = document.getElementById('em-project');
   projSel.innerHTML = '<option value="">请选择</option>';
   var projSel4 = tds[4] ? tds[4].querySelector('select') : null;
-  var projVal = projSel4 ? projSel4.value : gt(4);
+  var projVal = '';
+  if (projSel4 && projSel4.value) projVal = projSel4.value;
+  else if (tr._xddOrig && tr._xddOrig.project) projVal = String(tr._xddOrig.project);
+  else projVal = projSel4 ? projSel4.value : gt(4);
   var pList = (projectData && projectData.length) ? projectData.filter(function(p){return p.status==='on';}) : [];
   if (!pList.length) { var o=document.createElement('option');o.value=projVal;o.textContent=projVal;o.selected=true;projSel.appendChild(o); }
-  else { pList.forEach(function(p){var o=document.createElement('option');o.value=p.name;o.textContent=p.name;if(p.name===projVal)o.selected=true;projSel.appendChild(o);}); }
+  else { pList.forEach(function(p){var o=document.createElement('option');o.value=p.name;o.textContent=p.name;projSel.appendChild(o);}); }
+  xddEnsureProjSelectValue(projSel, projVal, '（原项目）');
   document.getElementById('em-agent').value = gt(5);
   document.getElementById('em-date').value = gt(6).replace(/\//g,'-');
   document.getElementById('em-passto').value = gt(7);
@@ -3442,19 +3490,34 @@ function saveEditModal() {
   // P0：被角色锁定（disabled）的字段一律不回写，避免 staff / assistant_service 触碰写守卫
   function L(id) { var e = document.getElementById(id); return !!(e && e.disabled); }
   function st(i, v) { if (tds[i]) tds[i].textContent = v; }
-  function setSel(i, v) { var s=tds[i]?tds[i].querySelector('select'):null; if(s) s.value=v; }
+  function setSel(i, v) { var s=tds[i]?tds[i].querySelector('select'):null; if(!s) return; if (i === 4) xddEnsureProjSelectValue(s, v, '（原项目）'); else s.value=v; }
   if (!L('em-name')) st(1, document.getElementById('em-name').value.trim());
   if (!L('em-passport')) st(2, document.getElementById('em-passport').value.trim());
   if (!L('em-pic')) st(3, document.getElementById('em-pic').value.trim());
-  if (!L('em-project')) setSel(4, document.getElementById('em-project').value);
+  if (!L('em-project')) {
+    var nextProj = document.getElementById('em-project').value;
+    var origProj = (tr._xddOrig && tr._xddOrig.project) ? String(tr._xddOrig.project).trim() : '';
+    if (origProj && !String(nextProj || '').trim()) {
+      xddShowError('项目内容不能被清空，已保留原来的项目');
+      nextProj = origProj;
+      xddEnsureProjSelectValue(document.getElementById('em-project'), origProj, '（原项目）');
+    }
+    setSel(4, nextProj);
+  }
   if (!L('em-agent')) st(5, document.getElementById('em-agent').value.trim());
   if (!L('em-date')) st(6, document.getElementById('em-date').value);
   if (!L('em-passto')) st(7, document.getElementById('em-passto').value.trim());
   if (!L('em-extrafee')) st(8, document.getElementById('em-extrafee').value || '0');
   if (!L('em-deposit')) st(9, document.getElementById('em-deposit').value || '0');
   if (!L('em-costtype')) setSel(11, document.getElementById('em-costtype').value);
-  if (!L('em-price')) st(12, document.getElementById('em-price').value || '0');
-  if (!L('em-cost')) st(13, document.getElementById('em-cost').value || '0');
+  if (!L('em-price')) {
+    var priceRaw = document.getElementById('em-price').value;
+    st(12, String(xddReadCustNum(tr, priceRaw, 'price')));
+  }
+  if (!L('em-cost')) {
+    var costRawEm = document.getElementById('em-cost').value;
+    st(13, String(xddReadCustNum(tr, costRawEm, 'cost')));
+  }
   if (!L('em-shareprofit')) st(14, document.getElementById('em-shareprofit').value || '0');
   if (!L('em-note')) st(16, document.getElementById('em-note').value.trim());
   if (!L('em-pay')) st(17, document.getElementById('em-pay').value.trim());
@@ -3639,12 +3702,15 @@ var _xddCustRenderSeq = 0; // [EMMA r1] 请求序号：只允许最后一次请�
 async function renderCustPage(p, opts) {
   var tbody = document.getElementById('cust-tbody');
   if (!tbody) return;
+  var _force = !!(opts && opts.force);
+  if (!_force && typeof xddCustListRefreshBlocked === 'function' && xddCustListRefreshBlocked() && tbody.querySelector('tr[data-sb-id]')) return;
   var _seq = ++_xddCustRenderSeq;
   var _bg = !!(opts && opts.background); // 回到前台的后台刷新：保留当前列表直到结果可用，便于丢弃时不丢编辑内容
   if (!_bg) tbody.innerHTML = '<tr><td colspan="24" style="text-align:center;color:var(--text-light);padding:24px;">加载中...</td></tr>';
   var offset = (p - 1) * CUST_PAGE_SIZE;
   var res = await fetchCustPage(offset);
   if (_seq !== _xddCustRenderSeq) return; // 过期返回，丢弃
+  if (!_force && typeof xddCustListRefreshBlocked === 'function' && xddCustListRefreshBlocked()) return; // 请求期间开始编辑：丢弃结果
   if (_bg && typeof xddCustEditBusy === 'function' && xddCustEditBusy()) return; // 请求期间开始编辑：丢弃结果
   _custCurrentPage = p;
   _custTotalCount = res.total;
@@ -3981,7 +4047,7 @@ function syncCostFromProject(sel) {
   const isExisting = !!(tr.dataset.sbId && tr.dataset.sbId.trim());
   if (isExisting) {
     const ok = confirm('这是已有客户的记录。确定要把"本钱"改成该项目当前的最新价格吗？\n（原来记录的价格会被覆盖，且无法自动恢复）');
-    if (!ok) { sel.value = sel.defaultValue; return; }
+    if (!ok) { xddRestoreProjSel(sel); return; }
   }
   const tds = tr.querySelectorAll('td');
   if (tds[13]) {
@@ -4935,16 +5001,24 @@ window.saveFullRowToStorage = function(tr) {
     name:        cellText(1),
     passport:    cellText(2),
     followup:    cellText(3),
-    project:     projSel ? projSel.value : cellText(4),
+    project:     (function() {
+      var next = projSel ? projSel.value : cellText(4);
+      var orig = (tr._xddOrig && tr._xddOrig.project) ? String(tr._xddOrig.project).trim() : '';
+      if (orig && !String(next || '').trim()) {
+        if (projSel) xddEnsureProjSelectValue(projSel, orig, '（原项目）');
+        return orig;
+      }
+      return next;
+    })(),
     agent:       cellText(5),
     submit_date: cellText(6),
     pass_to:     cellText(7),
-    extra_fee:   parseFloat(cellText(8)) || 0,
-    deposit:     parseFloat(cellText(9).replace(/,/g,'')) || 0,
+    extra_fee:   xddReadCustNum(tr, cellText(8), 'extra_fee'),
+    deposit:     xddReadCustNum(tr, cellText(9), 'deposit'),
     cost_type:   ctSel ? ctSel.value : 'RM',
-    price:       parseFloat(cellText(12).replace(/,/g,'')) || 0,
-    cost:        parseFloat(cellText(13).replace(/,/g,'')) || 0,
-    share_profit: parseFloat(cellText(14).replace(/,/g,'')) || 0,
+    price:       xddReadCustNum(tr, cellText(12), 'price'),
+    cost:        xddReadCustNum(tr, cellText(13), 'cost'),
+    share_profit: xddReadCustNum(tr, cellText(14), 'share_profit'),
     remark:      cellText(16),
     payment:     cellText(17),
     visa_date:   dateInput ? dateInput.value : '',
@@ -4991,7 +5065,7 @@ function xddRestoreRowFromOrig(tr) {
   function num(v) { return (v === null || v === undefined || v === '') ? '' : String(v); }
   txt(1, o.name); txt(2, o.passport); txt(3, o.followup);
   var projSel = tr.querySelector('.proj-sel');
-  if (projSel && o.project !== null && o.project !== undefined) projSel.value = o.project;
+  if (projSel && o.project !== null && o.project !== undefined) xddEnsureProjSelectValue(projSel, o.project, '（原项目）');
   txt(5, o.agent); txt(6, o.submit_date); txt(7, o.pass_to);
   txt(8, num(o.extra_fee)); txt(9, num(o.deposit));
   var ctSel = tr.querySelector('.cost-type-sel');
@@ -5034,6 +5108,10 @@ function wireRowEvents(tr) {
   var ctSel = tr.querySelector('.cost-type-sel');
   var projSel = tr.querySelector('.proj-sel');
   var dateInput = tr.querySelector('input[type="date"]');
+  if (projSel) {
+    projSel.addEventListener('focus', function(){ xddRememberProjSel(projSel); });
+    projSel.addEventListener('mousedown', function(){ xddRememberProjSel(projSel); });
+  }
   if (progSel && typeof updateProgressColor==='function') updateProgressColor(progSel);
   if (progSel) progSel.addEventListener('change', function(){
     if(typeof updateProgressColor==='function') updateProgressColor(progSel);

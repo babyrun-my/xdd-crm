@@ -293,7 +293,7 @@ function checkContributionHelpers() {
   }
   let api;
   try {
-    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney};')();
+    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount};')();
   } catch (err) {
     fail('contribution helpers failed to evaluate: ' + err.message);
     return;
@@ -383,6 +383,44 @@ function checkContributionHelpers() {
 
   if (api.xddContribFmtMoney(12.5) !== '12.50') fail('currency formatting must keep two decimals');
   else pass('currency formatting keeps two decimals');
+
+  if (api.xddContribShouldPatchLifecycle({isAdmin: true, resultStatus: 'already_delivered', fromModal: true, chosenStaffId: 2, defaultStaffId: 1})) {
+    fail('already_delivered must not apply a deliverer choice');
+  } else pass('already_delivered does not apply a deliverer choice');
+  if (api.xddContribShouldPatchLifecycle({isAdmin: true, resultStatus: 'delivered', fromModal: false, chosenStaffId: 2, defaultStaffId: 1})) {
+    fail('deliverer choice must apply only from the modal');
+  } else pass('deliverer choice applies only from the modal');
+  if (!api.xddContribShouldPatchLifecycle({isAdmin: true, resultStatus: 'delivered', fromModal: true, modalOrderId: 'a', actionOrderId: 'a', chosenStaffId: 2, defaultStaffId: 1})) {
+    fail('changed modal deliverer choice should patch');
+  } else pass('changed modal deliverer choice patches the auto-created row');
+  if (api.xddContribShouldPatchLifecycle({isAdmin: true, resultStatus: 'paid', fromModal: true, chosenStaffId: '', keepDefault: true})) {
+    fail('payment follower default must not patch');
+  } else pass('payment follower default does not patch');
+
+  if (!api.xddContribPendingStartsEmpty()) fail('pending pickers must start empty');
+  else pass('pending pickers start on an empty option');
+
+  if (api.xddContribEditFollowupUsesDefault() || !api.xddContribNewFollowupUsesDefault()) {
+    fail('only new orders should default follower to the current user');
+  } else pass('empty edited followup is not filled with the current user');
+
+  if (!api.xddContribUseTextFollowup(false) || api.xddContribUseTextFollowup(true)) {
+    fail('staff directory failure must fall back to free-text follower');
+  } else pass('staff directory failure falls back to free-text follower');
+
+  if (!api.xddContribIsStale(1, 2) || api.xddContribIsStale(3, 3)) fail('stale response guard failed');
+  else pass('stale contribution responses are discarded');
+
+  const q = api.xddContribOrdersQuery('2026-12-27', '2026-12-31');
+  if (q.indexOf('status.is.null') === -1 || q.indexOf('submit_date.like.2026-12*') === -1) fail('order scope query must keep NULL status and month-prefix dates: ' + q);
+  else pass('order scope query keeps NULL status and month-prefix dates');
+  if (!api.xddContribSubmitDateInRange('2026/12/28', '2026-12-27', '2026-12-31') || api.xddContribSubmitDateInRange('2026-12-20', '2026-12-27', '2026-12-31')) {
+    fail('submit_date first-10-char range filter failed');
+  } else pass('submit_date range compares the first 10 characters');
+
+  const cq = api.xddContribContribQueryForOrderIds(['id-1', 'id-2']);
+  if (cq.indexOf('customer_id=in.') === -1 || cq.indexOf('id-1') === -1) fail('contribution fetch must be scoped to period order ids');
+  else pass('contribution fetch is scoped to period order ids');
 }
 
 function main() {

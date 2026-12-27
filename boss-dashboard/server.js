@@ -13,10 +13,23 @@ const pool = new Pool({
 });
 const app = express();
 
-// Password gate (browser login box). Constant-time compare.
-const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+// Hash both sides first so length differences never reach timingSafeEqual.
+const sha256 = (s) => crypto.createHash('sha256').update(String(s), 'utf8').digest();
+const same = (a, b) => crypto.timingSafeEqual(sha256(a), sha256(b));
+
 app.use((req, res, next) => {
-  if (req.path === '/health') return next();
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('X-Frame-Options', 'DENY');
+  res.set('Referrer-Policy', 'no-referrer');
+  if (req.path.startsWith('/api/')) res.set('Cache-Control', 'no-store');
+  next();
+});
+
+app.get('/healthz', (req, res) => res.status(200).json({ ok: true }));
+
+// Password gate (browser login box). Constant-time compare.
+app.use((req, res, next) => {
+  if (req.path === '/healthz' || req.path === '/health') return next();
   const decoded = Buffer.from((req.headers.authorization || '').replace(/^Basic /, ''), 'base64').toString();
   const colon = decoded.indexOf(':');
   const u = colon === -1 ? decoded : decoded.slice(0, colon);

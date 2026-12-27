@@ -107,6 +107,40 @@ function checkServerAndBasicAuth() {
   if (!src.includes('decoded.slice(colon + 1)')) {
     fail(rel + ' Basic Auth password must be decoded.slice(colon + 1) so extra colons are kept');
   }
+  if (!src.includes('timingSafeEqual')) {
+    fail(rel + ' Basic Auth must compare credentials with crypto.timingSafeEqual');
+  } else {
+    pass(rel + ' uses timingSafeEqual for Basic Auth');
+  }
+  if (!src.includes("createHash('sha256')") && !src.includes('createHash("sha256")')) {
+    fail(rel + ' Basic Auth must hash credentials to equal-length SHA-256 digests before timingSafeEqual');
+  } else {
+    pass(rel + ' hashes Basic Auth credentials with SHA-256 before compare');
+  }
+  const requiredHeaders = [
+    ['X-Content-Type-Options', 'nosniff'],
+    ['X-Frame-Options', 'DENY'],
+    ['Referrer-Policy', 'no-referrer'],
+  ];
+  for (const [name, value] of requiredHeaders) {
+    if (!src.includes(name) || !src.includes(value)) {
+      fail(rel + ' missing security header ' + name + ': ' + value);
+    } else {
+      pass(rel + ' sets ' + name + ': ' + value);
+    }
+  }
+  if (!src.includes("Cache-Control") || !src.includes('no-store') || !src.includes("/api/")) {
+    fail(rel + ' must set Cache-Control: no-store on /api/* responses');
+  } else {
+    pass(rel + ' sets Cache-Control: no-store on /api/*');
+  }
+  if (!src.includes("'/healthz'") && !src.includes('"/healthz"') && !src.includes('/healthz')) {
+    fail(rel + ' missing unauthenticated GET /healthz');
+  } else if (!src.includes('{ ok: true }') && !src.includes('{ok:true}') && !src.includes('{"ok":true}')) {
+    fail(rel + ' /healthz must return {"ok":true}');
+  } else {
+    pass(rel + ' exposes GET /healthz');
+  }
 
   const sample = parseBasicAuth('boss:p:ass:word');
   if (sample.u !== 'boss' || sample.p !== 'p:ass:word') {
@@ -206,6 +240,7 @@ function checkV2Invariants() {
     'xddCustLiteralContains',
     'escHtml',
     'xddValidateNewOrderRequired',
+    'xddConfirmMarginGuardrail',
     "filterByStatus('待付款'",
     'xddEnsureProjSelectValue',
   ];

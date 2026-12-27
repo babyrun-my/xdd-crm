@@ -1029,6 +1029,83 @@
     padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25);
     background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
   }
+  .dash-home-actions {
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+    margin: 0 0 12px; max-width: 100%;
+  }
+  .dash-home-actions .contrib-home-entry { margin: 0; white-space: nowrap; flex: 0 0 auto; }
+  .sales-report-sheet {
+    display: none; position: fixed; inset: 0; z-index: 195;
+    background: rgba(8,21,64,0.55); align-items: flex-end; justify-content: center;
+  }
+  .sales-report-sheet.open { display: flex; }
+  .sales-report-panel {
+    background: #fff; width: 100%; max-width: 720px; max-height: 92vh;
+    border-radius: 16px 16px 0 0; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sales-report-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding: 16px 16px 12px; border-bottom: 1px solid var(--border);
+  }
+  .sales-report-title { font-size: 16px; font-weight: 800; color: var(--text); }
+  .sales-report-sub { font-size: 12px; color: var(--text-light); margin-top: 4px; line-height: 1.45; }
+  .sales-report-close {
+    border: 0; background: #F1F5F9; color: #334155; width: 36px; height: 36px;
+    border-radius: 10px; font-size: 20px; line-height: 1; cursor: pointer; flex: 0 0 36px;
+  }
+  .sales-report-body { overflow: auto; padding: 12px 12px 20px; -webkit-overflow-scrolling: touch; }
+  .sales-report-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .sales-report-toolbar select, .sales-report-toggle button {
+    min-height: 36px; border: 1px solid #D1D5DB; border-radius: 8px; background: #fff;
+    color: #111; font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px;
+  }
+  .sales-report-toggle { display: flex; gap: 6px; }
+  .sales-report-toggle button { cursor: pointer; }
+  .sales-report-toggle button.active { background: #0F172A; color: #fff; border-color: #0F172A; }
+  .sales-report-chart { width: 100%; height: auto; background: #F8FAFC; border: 1px solid var(--border); border-radius: 12px; }
+  .sales-report-mobile { display: none; }
+  .sales-report-mrow { border: 1px solid #E2E8F0; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+  .sales-report-mrow-top, .sales-report-mrow-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sales-report-month { display: inline-flex; align-items: center; gap: 4px; font-weight: 800; color: #0F172A; }
+  .sales-report-mrow-sub { margin-top: 4px; font-size: 12px; color: #334155; line-height: 1.35; }
+  .sales-report-legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 10px; font-size: 12px; color: #475569; }
+  .sales-report-legend span::before {
+    content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 99px; margin-right: 4px; vertical-align: -1px;
+  }
+  .sales-report-legend .up::before { background: #06B6D4; }
+  .sales-report-legend .down::before { background: #EF4444; }
+  .sales-report-legend .flat::before { background: #94A3B8; }
+  .sales-report-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .sales-report-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12px; }
+  .sales-report-table th, .sales-report-table td { padding: 8px 6px; border-bottom: 1px solid #E2E8F0; text-align: right; white-space: nowrap; }
+  .sales-report-table th:first-child, .sales-report-table td:first-child { text-align: left; }
+  .sales-report-table th { color: #64748B; font-weight: 700; }
+  .sales-report-progress {
+    display: inline-flex; align-items: center; margin-left: 0; padding: 1px 6px; border-radius: 999px;
+    background: #FEF3C7; color: #92400E; font-size: 10px; font-weight: 800; line-height: 1.2;
+  }
+  .sales-report-up { color: #0891B2; font-weight: 800; }
+  .sales-report-down { color: #DC2626; font-weight: 800; }
+  .sales-report-flat { color: #64748B; font-weight: 700; }
+  .sales-report-retry {
+    display: inline-block; margin-top: 10px; border: 0; border-radius: 8px;
+    background: var(--accent); color: #fff; font: inherit; font-weight: 700; padding: 8px 14px; cursor: pointer;
+  }
+  @media (max-width: 430px) {
+    .dash-home-actions { gap: 6px; }
+    .dash-home-actions .contrib-home-entry { padding: 6px 10px; font-size: 13px; }
+    .sales-report-table-wrap { display: none; }
+    .sales-report-mobile { display: block; }
+  }
+  @media (max-width: 390px) {
+    .sales-report-mrow { padding: 7px 8px; }
+    .sales-report-mrow-sub { font-size: 11px; }
+  }
+  @media (min-width: 769px) {
+    .sales-report-sheet { align-items: center; padding: 24px; }
+    .sales-report-panel { border-radius: 16px; max-height: 86vh; }
+  }
 
   </style>
 
@@ -1139,7 +1216,10 @@
           style="border:1.5px solid rgba(255,255,255,0.25);border-radius:8px;padding:5px 12px;font-size:13px;font-weight:600;color:#fff;background:rgba(255,255,255,0.1);cursor:pointer;outline:none;font-family:inherit;"
           onchange="syncDashboard()">
       </div>
-      <button type="button" class="contrib-home-entry xdd-contrib-nav" onclick="showPage('contribution',null)">工作贡献</button>
+      <div class="dash-home-actions">
+        <button type="button" class="contrib-home-entry xdd-contrib-nav" onclick="showPage('contribution',null)">工作贡献</button>
+        <button type="button" class="contrib-home-entry xdd-admin-only" id="sales-report-btn" onclick="xddOpenSalesReport()">销售业绩报表</button>
+      </div>
       <!-- Stat Cards Row -->
       <div class="stats-grid">
         <div class="stat-card">
@@ -1754,6 +1834,19 @@
       <button type="button" class="dash-pending-close" id="dash-pending-close" aria-label="关闭名单">✕</button>
     </div>
     <div class="dash-pending-body" id="dash-pending-list"><div class="empty">加载中...</div></div>
+  </div>
+</div>
+
+<div class="sales-report-sheet xdd-admin-only" id="sales-report-sheet" role="dialog" aria-modal="true" aria-labelledby="sales-report-title" hidden>
+  <div class="sales-report-panel">
+    <div class="sales-report-head">
+      <div>
+        <div class="sales-report-title" id="sales-report-title">销售业绩报表</div>
+        <div class="sales-report-sub" id="sales-report-sub">按月查看营业额与利润，口径与首页卡片一致</div>
+      </div>
+      <button type="button" class="sales-report-close" id="sales-report-close" aria-label="关闭销售业绩报表">✕</button>
+    </div>
+    <div class="sales-report-body" id="sales-report-body"><div class="empty">加载中...</div></div>
   </div>
 </div>
 
@@ -7199,6 +7292,7 @@ function applyDashboardSummary(summary, requested) {
   xddSetCustCardSub('cust-complete-sub', summary.completed_count, '已完成办理');
   xddSetCustCardSub('cust-month-new-sub', summary.month_customers, '所选月份新增');
   xddBlankAdminMoney();
+  if (typeof xddSalesReportClearCache === 'function') xddSalesReportClearCache();
   if (Array.isArray(summary.months)) xddFillMonthFilter(summary.months);
   // 项目分布不在汇总 RPC 里。去掉写死的演示单量，避免和真实总数并排。
   var grid = document.getElementById('dash-proj-grid');
@@ -7702,6 +7796,413 @@ async function xddOpenDashPendingOrder(id) {
       if (modal && modal.style.display === 'flex') return;
       xddCloseDashPendingList();
     }
+  });
+})();
+
+// ── XDD SALES REPORT HELPERS BEGIN ──
+var XDD_SALES_REPORT_UP = '#06B6D4';
+var XDD_SALES_REPORT_DOWN = '#EF4444';
+var XDD_SALES_REPORT_FLAT = '#94A3B8';
+function xddSalesReportCanSee() { return typeof xddIsAdmin === 'function' && xddIsAdmin(); }
+function xddSalesReportNum(v) {
+  if (v === null || v === undefined || v === '') return null;
+  var n = Number(v);
+  return isFinite(n) ? n : null;
+}
+function xddSalesReportYm(v) {
+  var s = String(v == null ? '' : v).trim();
+  return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : '';
+}
+function xddSalesReportPrevYm(ym) {
+  ym = xddSalesReportYm(ym);
+  if (!ym) return '';
+  var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
+  if (m <= 1) return (y - 1) + '-12';
+  return y + '-' + (m < 11 ? '0' : '') + (m - 1);
+}
+function xddSalesReportYears(months, fallbackYear) {
+  var seen = {}, years = [];
+  (months || []).forEach(function(raw) {
+    var ym = xddSalesReportYm(raw);
+    if (!/^\d{4}-\d{2}$/.test(ym)) return;
+    var y = ym.slice(0, 4);
+    if (!seen[y]) { seen[y] = 1; years.push(y); }
+  });
+  fallbackYear = String(fallbackYear || '');
+  if (/^\d{4}$/.test(fallbackYear) && !seen[fallbackYear]) years.push(fallbackYear);
+  years.sort();
+  years.reverse();
+  return years;
+}
+function xddSalesReportDefaultYear(dashYm, todayYm) {
+  var ym = /^\d{4}-\d{2}$/.test(String(dashYm || '')) ? String(dashYm) : String(todayYm || '');
+  return /^\d{4}-\d{2}$/.test(ym) ? ym.slice(0, 4) : '';
+}
+function xddSalesReportIsFutureYm(ym, todayYm) {
+  ym = xddSalesReportYm(ym); todayYm = xddSalesReportYm(todayYm);
+  return !!(ym && todayYm && ym > todayYm);
+}
+function xddSalesReportEarliestYm(months) {
+  var earliest = '';
+  (months || []).forEach(function(raw) {
+    var ym = xddSalesReportYm(raw);
+    if (!/^\d{4}-\d{2}$/.test(ym)) return;
+    if (!earliest || ym < earliest) earliest = ym;
+  });
+  return earliest;
+}
+function xddSalesReportVisibleMonths(year, todayYm, months) {
+  year = String(year || '');
+  var out = [];
+  if (!/^\d{4}$/.test(year)) return out;
+  var earliest = xddSalesReportEarliestYm(months);
+  for (var m = 1; m <= 12; m++) {
+    var ym = year + '-' + (m < 10 ? '0' : '') + m;
+    if (xddSalesReportIsFutureYm(ym, todayYm)) continue;
+    if (earliest && ym < earliest) continue;
+    out.push({ym: ym, month: m, inProgress: ym === xddSalesReportYm(todayYm)});
+  }
+  return out;
+}
+function xddSalesReportFromSummary(summary) {
+  if (!summary || typeof summary !== 'object' || Array.isArray(summary)) return null;
+  var revRm = xddSalesReportNum(summary.month_rev_rm);
+  var revRmb = xddSalesReportNum(summary.month_rev_rmb);
+  var profitRm = xddSalesReportNum(summary.month_profit_rm);
+  var profitRmb = xddSalesReportNum(summary.month_profit_rmb);
+  if (revRm === null || revRmb === null || profitRm === null || profitRmb === null) return null;
+  return {
+    month: xddSalesReportYm(summary.month),
+    revRm: revRm, revRmb: revRmb, profitRm: profitRm, profitRmb: profitRmb
+  };
+}
+function xddSalesReportIsRmb(row) { return String((row && row.cost_type) || 'RM') === 'RMB'; }
+function xddSalesReportAggregateRows(rows) {
+  var byMonth = {};
+  (rows || []).forEach(function(r) {
+    if (!r || r.deleted_at) return;
+    var ym = xddSalesReportYm(r.submit_date);
+    if (!ym) return;
+    if (!byMonth[ym]) byMonth[ym] = {month: ym, ordersRm: 0, ordersRmb: 0, revRm: 0, revRmb: 0, profitRm: 0, profitRmb: 0};
+    if (String(r.status == null ? '' : r.status) === '已取消') return;
+    var price = Number(r.price) || 0;
+    var profit = price - (Number(r.cost) || 0);
+    if (xddSalesReportIsRmb(r)) { byMonth[ym].ordersRmb++; byMonth[ym].revRmb += price; byMonth[ym].profitRmb += profit; }
+    else { byMonth[ym].ordersRm++; byMonth[ym].revRm += price; byMonth[ym].profitRm += profit; }
+  });
+  return byMonth;
+}
+function xddSalesReportOrders(row, currency) {
+  if (!row) return 0;
+  return currency === 'RMB' ? (Number(row.ordersRmb) || 0) : (Number(row.ordersRm) || 0);
+}
+function xddSalesReportValue(row, metric, currency) {
+  if (!row) return 0;
+  var rmb = currency === 'RMB';
+  if (metric === 'profit') return rmb ? Number(row.profitRmb) || 0 : Number(row.profitRm) || 0;
+  return rmb ? Number(row.revRmb) || 0 : Number(row.revRm) || 0;
+}
+function xddSalesReportCompact(n) {
+  var v = Number(n);
+  if (!isFinite(v)) return '—';
+  var sign = v < 0 ? '-' : '';
+  var a = Math.abs(v);
+  if (a >= 100000000) return sign + (Math.round(a / 10000000) / 10) + '亿';
+  if (a >= 10000) {
+    var wan = a / 10000;
+    return sign + (wan >= 100 ? String(Math.round(wan)) : (Math.round(wan * 10) / 10)) + '万';
+  }
+  return sign + String(Math.round(a));
+}
+function xddSalesReportTrend(curr, prev) {
+  curr = Number(curr) || 0; prev = Number(prev) || 0;
+  if (curr > prev) return 'up';
+  if (curr < prev) return 'down';
+  return 'flat';
+}
+function xddSalesReportTrendColor(dir) {
+  if (dir === 'up') return XDD_SALES_REPORT_UP;
+  if (dir === 'down') return XDD_SALES_REPORT_DOWN;
+  return XDD_SALES_REPORT_FLAT;
+}
+function xddSalesReportDelta(curr, prev) {
+  if (prev === null || prev === undefined || curr === null || curr === undefined) return {amount: null, pct: null, dir: 'flat'};
+  var amount = Number(curr) - Number(prev);
+  var dir = xddSalesReportTrend(curr, prev);
+  var pct = Number(prev) === 0 ? null : (amount / Math.abs(Number(prev))) * 100;
+  return {amount: amount, pct: pct, dir: dir};
+}
+function xddSalesReportEmptyMonth(ym) {
+  return {month: ym, ordersRm: 0, ordersRmb: 0, revRm: 0, revRmb: 0, profitRm: 0, profitRmb: 0};
+}
+function xddSalesReportBuildView(year, todayYm, byMonth, metric, currency, months) {
+  byMonth = byMonth || {};
+  months = months && months.length ? months : Object.keys(byMonth);
+  var earliest = xddSalesReportEarliestYm(months);
+  return xddSalesReportVisibleMonths(year, todayYm, months).map(function(m) {
+    var cur = byMonth[m.ym] || xddSalesReportEmptyMonth(m.ym);
+    var prevYm = xddSalesReportPrevYm(m.ym);
+    var prev = byMonth[prevYm] || xddSalesReportEmptyMonth(prevYm);
+    var value = xddSalesReportValue(cur, metric, currency);
+    var first = !earliest || m.ym === earliest;
+    return {
+      ym: m.ym, label: m.month + '月', inProgress: !!m.inProgress,
+      orders: xddSalesReportOrders(cur, currency),
+      rev: currency === 'RMB' ? (Number(cur.revRmb) || 0) : (Number(cur.revRm) || 0),
+      profit: currency === 'RMB' ? (Number(cur.profitRmb) || 0) : (Number(cur.profitRm) || 0),
+      value: value,
+      delta: first ? {amount: null, pct: null, dir: 'flat'} : xddSalesReportDelta(value, xddSalesReportValue(prev, metric, currency))
+    };
+  });
+}
+function xddSalesReportSegments(rows) {
+  var segs = [];
+  for (var i = 1; i < (rows || []).length; i++) {
+    var dir = xddSalesReportTrend(rows[i].value, rows[i - 1].value);
+    segs.push({from: rows[i - 1].ym, to: rows[i].ym, dir: dir, color: xddSalesReportTrendColor(dir)});
+  }
+  return segs;
+}
+function xddSalesReportNeededMonths(year, todayYm, months) {
+  var visible = xddSalesReportVisibleMonths(year, todayYm, months).map(function(m) { return m.ym; });
+  var earliest = xddSalesReportEarliestYm(months);
+  if (visible.length && earliest && visible[0] !== earliest) {
+    var prev = xddSalesReportPrevYm(visible[0]);
+    if (prev && visible.indexOf(prev) === -1) visible.unshift(prev);
+  }
+  return visible;
+}
+function xddSalesReportNextYm(ym) {
+  ym = xddSalesReportYm(ym);
+  if (!ym) return '';
+  var y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
+  if (m >= 12) return (y + 1) + '-01';
+  return y + '-' + (m < 9 ? '0' : '') + (m + 1);
+}
+function xddSalesReportRowsQuery(fromYm, toYm) {
+  fromYm = xddSalesReportYm(fromYm);
+  toYm = xddSalesReportYm(toYm);
+  if (!fromYm || !toYm) return '';
+  return '?deleted_at=is.null&submit_date=gte.' + fromYm + '-01&submit_date=lt.' + xddSalesReportNextYm(toYm) + '-01' +
+    '&select=submit_date,status,price,cost,cost_type,deleted_at&order=id.asc';
+}
+// ── XDD SALES REPORT HELPERS END ──
+
+var _salesReportByMonth = null;
+var _salesReportMonths = [];
+var _salesReportGen = 0;
+var _salesReportYear = '';
+var _salesReportMetric = 'revenue';
+var _salesReportCurrency = 'RM';
+var _salesReportOpener = null;
+function xddSalesReportClearCache() { _salesReportByMonth = null; }
+function xddSalesReportSheetOpen() {
+  var sheet = document.getElementById('sales-report-sheet');
+  return !!(sheet && sheet.classList.contains('open'));
+}
+function xddCloseSalesReport() {
+  var sheet = document.getElementById('sales-report-sheet');
+  if (!sheet) return;
+  sheet.classList.remove('open');
+  sheet.hidden = true;
+  if (_salesReportOpener && _salesReportOpener.focus) try { _salesReportOpener.focus(); } catch (e) {}
+  _salesReportOpener = null;
+}
+function xddSalesReportFmtMoney(n) {
+  var v = Number(n);
+  return isFinite(v) ? v.toLocaleString() : '—';
+}
+function xddSalesReportFmtDelta(delta) {
+  if (!delta || delta.amount === null || delta.amount === undefined) return {cls: 'sales-report-flat', text: '—'};
+  var cls = delta.dir === 'up' ? 'sales-report-up' : delta.dir === 'down' ? 'sales-report-down' : 'sales-report-flat';
+  var sign = delta.amount > 0 ? '+' : '';
+  var pct = delta.pct === null || delta.pct === undefined ? '—' : ((delta.pct > 0 ? '+' : '') + delta.pct.toFixed(1) + '%');
+  return {cls: cls, text: sign + xddSalesReportFmtMoney(delta.amount) + ' / ' + pct};
+}
+function xddSalesReportChartSvg(rows) {
+  rows = rows || [];
+  var w = 360, h = 214, padL = 38, padR = 12, padT = 28, padB = 28;
+  var innerW = w - padL - padR, innerH = h - padT - padB;
+  if (!rows.length) return '<svg class="sales-report-chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="暂无月份数据"></svg>';
+  var vals = rows.map(function(r) { return Number(r.value) || 0; });
+  var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  if (min === max) { min -= Math.max(1, Math.abs(min) * 0.1); max += Math.max(1, Math.abs(max) * 0.1); }
+  var pts = rows.map(function(r, i) {
+    var x = padL + (rows.length === 1 ? innerW / 2 : (innerW * i / (rows.length - 1)));
+    var y = padT + innerH - ((Number(r.value) || 0) - min) / (max - min) * innerH;
+    return {x: x, y: y};
+  });
+  function ctrl(i) {
+    var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[Math.min(pts.length - 1, i + 1)], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    return {
+      c1x: p1.x + (p2.x - p0.x) / 6, c1y: p1.y + (p2.y - p0.y) / 6,
+      c2x: p2.x - (p3.x - p1.x) / 6, c2y: p2.y - (p3.y - p1.y) / 6
+    };
+  }
+  var axis = '';
+  [max, (max + min) / 2, min].forEach(function(tick) {
+    var y = padT + innerH - (tick - min) / (max - min) * innerH;
+    axis += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + y.toFixed(1) + '" stroke="#E2E8F0" stroke-width="1"/>';
+    axis += '<text class="sales-report-axis" x="' + (padL - 4) + '" y="' + (y + 3).toFixed(1) + '" text-anchor="end" font-size="9" fill="#64748B">' + xddSalesReportCompact(tick) + '</text>';
+  });
+  var paths = '';
+  var segs = xddSalesReportSegments(rows);
+  for (var i = 0; i < segs.length; i++) {
+    var a = pts[i], b = pts[i + 1], c = ctrl(i);
+    var c1y = Math.max(padT, Math.min(padT + innerH, c.c1y));
+    var c2y = Math.max(padT, Math.min(padT + innerH, c.c2y));
+    paths += '<path d="M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) + ' C' + c.c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ' ' + c.c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ' ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) + '" fill="none" stroke="' + segs[i].color + '" stroke-width="3" stroke-linecap="round"/>';
+  }
+  var dots = '', labels = '', amounts = '';
+  var placed = [];
+  pts.forEach(function(p, i) {
+    dots += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.5" fill="#0F172A"/>';
+    labels += '<text x="' + p.x.toFixed(1) + '" y="' + (h - 8) + '" text-anchor="middle" font-size="10" fill="#64748B">' + rows[i].label.replace('月','') + '</text>';
+    var text = xddSalesReportCompact(rows[i].value);
+    var above = p.y > padT + 14;
+    var ly = above ? p.y - 8 : p.y + 14;
+    var clash = placed.some(function(prev) { return Math.abs(prev.x - p.x) < 28 && Math.abs(prev.y - ly) < 11; });
+    if (clash) ly = above ? p.y + 14 : p.y - 8;
+    placed.push({x: p.x, y: ly});
+    amounts += '<text class="sales-report-amt" x="' + p.x.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#0F172A">' + text + '</text>';
+  });
+  return '<svg class="sales-report-chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="月度业绩波浪图">' + axis + paths + dots + amounts + labels + '</svg>';
+}
+function xddRenderSalesReport(state) {
+  var body = document.getElementById('sales-report-body');
+  var sub = document.getElementById('sales-report-sub');
+  if (!body) return;
+  state = state || {};
+  if (state.loading) {
+    if (sub) sub.textContent = '正在按首页卡片口径加载各月数据…';
+    body.innerHTML = '<div class="empty">正在加载销售业绩报表…</div>';
+    return;
+  }
+  if (state.error) {
+    if (sub) sub.textContent = '加载失败，请重试';
+    body.innerHTML = '<div class="empty">加载销售业绩报表失败。<br><button type="button" class="sales-report-retry" id="sales-report-retry">重新加载</button></div>';
+    var retry = document.getElementById('sales-report-retry');
+    if (retry) retry.onclick = function() { xddOpenSalesReport(); };
+    return;
+  }
+  var todayYm = typeof xddYmMYT === 'function' ? xddYmMYT() : '';
+  var dashYm = typeof xddReadMonthInput === 'function' ? (xddReadMonthInput('dash-month-picker') || todayYm) : todayYm;
+  var years = xddSalesReportYears(_salesReportMonths, xddSalesReportDefaultYear(dashYm, todayYm));
+  if (!_salesReportYear || years.indexOf(_salesReportYear) === -1) _salesReportYear = xddSalesReportDefaultYear(dashYm, todayYm) || years[0] || '';
+  var rows = xddSalesReportBuildView(_salesReportYear, todayYm, _salesReportByMonth || {}, _salesReportMetric, _salesReportCurrency, _salesReportMonths);
+  if (sub) sub.textContent = _salesReportYear + '年 · 单数按所选币种，不含已取消 · 金额与首页卡片一致';
+  var yearOpts = years.map(function(y) {
+    return '<option value="' + escHtml(y) + '"' + (y === _salesReportYear ? ' selected' : '') + '>' + escHtml(y) + '年</option>';
+  }).join('');
+  var html = '<div class="sales-report-toolbar">' +
+    '<select id="sales-report-year" aria-label="选择年份">' + yearOpts + '</select>' +
+    '<div class="sales-report-toggle" role="group" aria-label="指标">' +
+      '<button type="button" data-metric="revenue"' + (_salesReportMetric === 'revenue' ? ' class="active"' : '') + '>营业额</button>' +
+      '<button type="button" data-metric="profit"' + (_salesReportMetric === 'profit' ? ' class="active"' : '') + '>利润</button>' +
+    '</div>' +
+    '<div class="sales-report-toggle" role="group" aria-label="币种">' +
+      '<button type="button" data-currency="RM"' + (_salesReportCurrency === 'RM' ? ' class="active"' : '') + '>RM</button>' +
+      '<button type="button" data-currency="RMB"' + (_salesReportCurrency === 'RMB' ? ' class="active"' : '') + '>RMB</button>' +
+    '</div></div>';
+  if (!rows.length) {
+    html += '<div class="empty">这一年还没有已发生的月份。</div>';
+    body.innerHTML = html;
+    xddBindSalesReportControls();
+    return;
+  }
+  html += xddSalesReportChartSvg(rows);
+  html += '<div class="sales-report-legend"><span class="up">上升</span><span class="down">下降</span><span class="flat">持平</span></div>';
+  html += '<div class="sales-report-table-wrap"><table class="sales-report-table"><thead><tr>' +
+    '<th>月份</th><th>单数</th><th>营业额</th><th>利润</th><th>较上月</th></tr></thead><tbody>';
+  var mobile = '<div class="sales-report-mobile">';
+  rows.forEach(function(r) {
+    var delta = xddSalesReportFmtDelta(r.delta);
+    var monthHtml = '<span class="sales-report-month">' + escHtml(r.label) + (r.inProgress ? '<span class="sales-report-progress">进行中</span>' : '') + '</span>';
+    html += '<tr><td>' + monthHtml + '</td>' +
+      '<td>' + escHtml(String(r.orders)) + '</td>' +
+      '<td>' + escHtml(_salesReportCurrency + ' ' + xddSalesReportFmtMoney(r.rev)) + '</td>' +
+      '<td>' + escHtml(_salesReportCurrency + ' ' + xddSalesReportFmtMoney(r.profit)) + '</td>' +
+      '<td class="' + delta.cls + '">' + escHtml(delta.text) + '</td></tr>';
+    mobile += '<div class="sales-report-mrow"><div class="sales-report-mrow-top">' + monthHtml +
+      '<span class="' + delta.cls + '">' + escHtml(delta.text) + '</span></div>' +
+      '<div class="sales-report-mrow-sub"><span>' + escHtml(String(r.orders)) + '单</span><span>营业额 ' +
+      escHtml(_salesReportCurrency + ' ' + xddSalesReportFmtMoney(r.rev)) + '</span><span>利润 ' +
+      escHtml(_salesReportCurrency + ' ' + xddSalesReportFmtMoney(r.profit)) + '</span></div></div>';
+  });
+  html += '</tbody></table></div>' + mobile + '</div>';
+  body.innerHTML = html;
+  xddBindSalesReportControls();
+}
+function xddBindSalesReportControls() {
+  var yearSel = document.getElementById('sales-report-year');
+  if (yearSel) yearSel.onchange = function() { _salesReportYear = yearSel.value; xddSalesReportClearCache(); xddOpenSalesReport(); };
+  var body = document.getElementById('sales-report-body');
+  if (!body) return;
+  body.querySelectorAll('[data-metric]').forEach(function(btn) {
+    btn.onclick = function() { _salesReportMetric = btn.getAttribute('data-metric') === 'profit' ? 'profit' : 'revenue'; xddRenderSalesReport(); };
+  });
+  body.querySelectorAll('[data-currency]').forEach(function(btn) {
+    btn.onclick = function() { _salesReportCurrency = btn.getAttribute('data-currency') === 'RMB' ? 'RMB' : 'RM'; xddRenderSalesReport(); };
+  });
+}
+async function xddSalesReportEnsureMonths() {
+  if (_salesReportMonths.length) return _salesReportMonths;
+  if (_dashSummary && Array.isArray(_dashSummary.months) && _dashSummary.months.length) {
+    _salesReportMonths = _dashSummary.months;
+    return _salesReportMonths;
+  }
+  var summary = await fetchDashboardSummary(typeof xddYmMYT === 'function' ? xddYmMYT() : '', typeof xddYmMYT === 'function' ? xddYmMYT() : '');
+  if (!summary || typeof summary !== 'object') throw xddMakeError(500, summary, '仪表盘汇总返回异常');
+  if (summary.month_rev_rm === null || summary.month_profit_rm === null) throw xddMakeError(403, summary, '当前角色看不到营业额和利润');
+  _salesReportMonths = Array.isArray(summary.months) ? summary.months : [];
+  return _salesReportMonths;
+}
+async function xddSalesReportLoadRows() {
+  if (_salesReportByMonth) return _salesReportByMonth;
+  await xddSalesReportEnsureMonths();
+  var todayYm = typeof xddYmMYT === 'function' ? xddYmMYT() : '';
+  var needed = xddSalesReportNeededMonths(_salesReportYear, todayYm, _salesReportMonths);
+  if (!needed.length) { _salesReportByMonth = {}; return _salesReportByMonth; }
+  var query = xddSalesReportRowsQuery(needed[0], needed[needed.length - 1]);
+  var rows = await sbSelectAllStrict('v_customers', query);
+  var byMonth = xddSalesReportAggregateRows(rows);
+  needed.forEach(function(ym) { if (!byMonth[ym]) byMonth[ym] = xddSalesReportEmptyMonth(ym); });
+  if (!_salesReportMonths.length) _salesReportMonths = Object.keys(byMonth).sort().reverse();
+  _salesReportByMonth = byMonth;
+  return byMonth;
+}
+async function xddOpenSalesReport(opener) {
+  if (!xddSalesReportCanSee()) { xddShowError('仅管理员可查看销售业绩报表'); return; }
+  var sheet = document.getElementById('sales-report-sheet');
+  if (!sheet) return;
+  if (opener) _salesReportOpener = opener;
+  else if (!_salesReportOpener) _salesReportOpener = document.getElementById('sales-report-btn');
+  sheet.hidden = false;
+  sheet.classList.add('open');
+  var todayYm = typeof xddYmMYT === 'function' ? xddYmMYT() : '';
+  var dashYm = typeof xddReadMonthInput === 'function' ? (xddReadMonthInput('dash-month-picker') || todayYm) : todayYm;
+  if (!_salesReportYear) _salesReportYear = xddSalesReportDefaultYear(dashYm, todayYm);
+  if (Array.isArray(_dashSummary && _dashSummary.months) && _dashSummary.months.length) _salesReportMonths = _dashSummary.months;
+  if (_salesReportByMonth) { xddRenderSalesReport(); return; }
+  xddRenderSalesReport({loading: true});
+  var gen = ++_salesReportGen;
+  try {
+    await xddSalesReportLoadRows();
+    if (gen !== _salesReportGen) return;
+    xddRenderSalesReport();
+  } catch (e) {
+    if (gen !== _salesReportGen) return;
+    xddRenderSalesReport({error: true});
+    xddShowError('加载销售业绩报表失败：' + xddErrorText(e), {retry: function() { xddSalesReportClearCache(); xddOpenSalesReport(); }});
+  }
+}
+(function xddBindSalesReportUi() {
+  var closeBtn = document.getElementById('sales-report-close');
+  if (closeBtn) closeBtn.addEventListener('click', xddCloseSalesReport);
+  var sheet = document.getElementById('sales-report-sheet');
+  if (sheet) sheet.addEventListener('click', function(e) { if (e.target === sheet) xddCloseSalesReport(); });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && xddSalesReportSheetOpen()) xddCloseSalesReport();
   });
 })();
 

@@ -254,7 +254,10 @@ function checkV2Invariants() {
     'xddOrderGaps',
     'xddFilterGapRows',
     'page-gaps',
-    '待补资料',
+    '资料缺口',
+    'xddCustCellValue',
+    'xddLoadDuplicateCheckRows',
+    '加载更多',
   ];
   for (const token of required) {
     if (!html.includes(token)) fail(rel + ' missing invariant: ' + token);
@@ -315,6 +318,9 @@ function loadV2Helpers() {
     'xddIsGapOrder',
     'xddGapMonthNow',
     'xddFilterGapRows',
+    'xddCustCellValue',
+    'xddGapIsAdminOnly',
+    'xddActionableOrderGaps',
   ];
   const parts = [];
   for (const name of names) {
@@ -325,14 +331,16 @@ function loadV2Helpers() {
     }
     parts.push(fn);
   }
-  const sandbox = { _canSeeCost: true, _canSeePrice: true, _canSeePassTo: true };
+  const sandbox = { _canSeeCost: true, _canSeePrice: true, _canSeePassTo: true, _isAdmin: true };
   const xddCanSeeCost = function() { return !!sandbox._canSeeCost; };
   const xddCanSeePrice = function() { return !!sandbox._canSeePrice; };
   const xddCanSeePassTo = function() { return !!sandbox._canSeePassTo; };
+  const xddIsAdmin = function() { return !!sandbox._isAdmin; };
   const fn = new Function(
     'xddCanSeeCost',
     'xddCanSeePrice',
     'xddCanSeePassTo',
+    'xddIsAdmin',
     parts.join('\n') +
       '\nreturn {' +
       '\n  xddTodayMYT: xddTodayMYT,' +
@@ -344,10 +352,13 @@ function loadV2Helpers() {
       '\n  xddOrderGaps: xddOrderGaps,' +
       '\n  xddIsGapOrder: xddIsGapOrder,' +
       '\n  xddFilterGapRows: xddFilterGapRows,' +
-      '\n  xddGapMonthNow: xddGapMonthNow' +
+      '\n  xddGapMonthNow: xddGapMonthNow,' +
+      '\n  xddCustCellValue: xddCustCellValue,' +
+      '\n  xddGapIsAdminOnly: xddGapIsAdminOnly,' +
+      '\n  xddActionableOrderGaps: xddActionableOrderGaps' +
       '\n};'
   );
-  return Object.assign(sandbox, fn(xddCanSeeCost, xddCanSeePrice, xddCanSeePassTo));
+  return Object.assign(sandbox, fn(xddCanSeeCost, xddCanSeePrice, xddCanSeePassTo, xddIsAdmin));
 }
 
 function checkWave11aHelpers() {
@@ -520,6 +531,47 @@ function checkGapHelpers(api) {
   const followHits = api.xddFilterGapRows(rows, {scope: 'all', follower: 'F2'});
   if (followHits.length !== 1 || followHits[0].id !== 'g2') fail('follower filter mismatch');
   else pass('xddFilterGapRows filters by follower');
+
+  const nameCell = {
+    textContent: 'Sample A卖价为0缺Pass To',
+    querySelector: function(sel) {
+      if (sel === '.xdd-cust-name') return { textContent: 'Sample A' };
+      if (sel === '.xdd-anomaly-reasons') return {};
+      return null;
+    },
+  };
+  if (api.xddCustCellValue(nameCell) !== 'Sample A') {
+    fail('xddCustCellValue must ignore anomaly labels and return only the customer name');
+  } else {
+    pass('xddCustCellValue ignores anomaly labels in the name cell');
+  }
+  const html = readUtf8('xdd-v2-supabase.html');
+  if (html.includes("escHtml(d.name||'') + anomalyHtml")) {
+    fail('anomaly labels must not be concatenated into the customer name cell');
+  } else {
+    pass('anomaly labels are not concatenated into the customer name cell');
+  }
+
+  api._isAdmin = false;
+  api._canSeeCost = false;
+  const priceOnly = {
+    name: 'Sample P', passport: 'P9', followup: 'F1', project: '东马半年', agent: '直客',
+    pass_to: 'A', price: 0, cost: 50, status: '未完成', progress: '待递交', submit_date: api.xddTodayMYT(),
+  };
+  if (api.xddActionableOrderGaps(priceOnly).length !== 0) {
+    fail('staff should not treat price-only gaps as actionable: ' + JSON.stringify(api.xddActionableOrderGaps(priceOnly)));
+  } else {
+    pass('staff actionable gaps exclude admin-only price gaps');
+  }
+  const mixed = Object.assign({}, priceOnly, {followup: ''});
+  const mixedAction = api.xddActionableOrderGaps(mixed);
+  if (mixedAction.indexOf('缺跟进人') === -1 || mixedAction.indexOf('卖价为0') !== -1) {
+    fail('staff actionable gaps should keep fillable fields only: ' + JSON.stringify(mixedAction));
+  } else {
+    pass('staff actionable gaps keep fillable fields');
+  }
+  api._isAdmin = true;
+  api._canSeeCost = true;
 }
 
 function main() {

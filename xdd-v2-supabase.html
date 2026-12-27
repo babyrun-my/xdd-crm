@@ -261,6 +261,8 @@
   .gap-card-no { font-weight: 800; color: var(--accent); }
   .gap-card-name { font-weight: 700; color: var(--text); }
   .gap-card-follow { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+  .xdd-anomaly-reason.is-admin-only { background: #F3F4F6; color: #4B5563; }
+  .gap-load-more { display: block; width: 100%; margin: 8px 0 16px; }
   #gap-edit-host { display: none; }
   select.filter-select {
     padding: 8px 12px; border: 1px solid var(--border);
@@ -850,8 +852,8 @@
     <div class="nav-item" onclick="showPage('customers',this)" title="客户">
       <span class="nav-icon">👥</span> <span class="nav-label">客户</span>
     </div>
-    <div class="nav-item" id="nav-gaps-side" onclick="showPage('gaps',this)" title="待补资料">
-      <span class="nav-icon">🧩</span> <span class="nav-label">待补资料</span>
+    <div class="nav-item" id="nav-gaps-side" onclick="showPage('gaps',this)" title="资料缺口">
+      <span class="nav-icon">🧩</span> <span class="nav-label">资料缺口</span>
       <span class="xdd-nav-badge" id="gap-nav-badge-side" style="display:none;">0</span>
     </div>
     <div class="nav-item" onclick="showPage('addcustomer',this)" title="新增">
@@ -1239,14 +1241,15 @@
       </div>
     </div>
 
-    <!-- ══ PAGE: 待补资料 ══ -->
+    <!-- ══ PAGE: 资料缺口 ══ -->
     <div class="page" id="page-gaps">
       <div class="page-header">
         <div class="page-title-row">
           <span class="dora-sm-icon"></span>
-          <span class="page-title">待补资料</span>
+          <span class="page-title">资料缺口</span>
         </div>
         <div class="page-sub">找出缺跟进人、项目、代理、Pass To、卖价或客户资料的订单，点开即可补全</div>
+        <div class="page-sub" id="gap-role-hint" style="display:none;">卖价、本钱缺口仅管理员可补；下面只列出你能处理的订单。</div>
       </div>
       <div class="gap-toolbar">
         <div class="search-box" style="min-width:180px;">🔍 <input type="text" id="gap-search" placeholder="搜索单号、姓名、护照号、跟进人..." autocomplete="off" oninput="xddRenderGapPage()"></div>
@@ -1489,7 +1492,7 @@
 <div class="bottom-nav">
   <div class="bnav-item active" onclick="showPage('dashboard',this)"><div class="bnav-icon">🏠</div><div>首页</div></div>
   <div class="bnav-item" onclick="showPage('customers',this)"><div class="bnav-icon">👥</div><div>客户</div></div>
-  <div class="bnav-item xdd-gap-nav" id="nav-gaps-bottom" onclick="showPage('gaps',this)"><div class="bnav-icon">🧩</div><div>待补</div><span class="xdd-nav-badge" id="gap-nav-badge-bottom" style="display:none;">0</span></div>
+  <div class="bnav-item xdd-gap-nav" id="nav-gaps-bottom" onclick="showPage('gaps',this)"><div class="bnav-icon">🧩</div><div>缺口</div><span class="xdd-nav-badge" id="gap-nav-badge-bottom" style="display:none;">0</span></div>
   <div class="bnav-center" onclick="showPage('addcustomer',null)"><div class="bnav-icon">➕</div><div>新增</div></div>
   <div class="bnav-item xdd-admin-only" onclick="showPage('projects', this)"><div class="bnav-icon">📋</div><div>项目</div></div>
   <div class="bnav-item xdd-admin-only" onclick="showPage('finance', this)"><div class="bnav-icon">📊</div><div>财务</div></div>
@@ -1865,8 +1868,24 @@ function xddRoleLabel() {
 }
 function xddPageAllowed(id) {
   if (!xddRole) return false;
+  if (id === 'gaps') return xddRole.role === 'admin' || xddRole.role === 'staff';
   if (xddIsAdmin()) return true;
   return ['projects', 'finance'].indexOf(id) === -1;
+}
+function xddCustCellValue(cell) {
+  if (!cell) return '';
+  var nameEl = cell.querySelector ? cell.querySelector('.xdd-cust-name') : null;
+  if (nameEl) return String(nameEl.textContent || '').trim();
+  var noEl = cell.querySelector ? cell.querySelector('.xdd-cust-no') : null;
+  if (noEl) return String(noEl.textContent || '').trim();
+  if (cell.querySelector && cell.querySelector('.xdd-anomaly-reasons') && cell.cloneNode) {
+    var clone = cell.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll('.xdd-anomaly-reasons'), function(el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    return String(clone.textContent || '').trim();
+  }
+  return String(cell.textContent || '').trim();
 }
 
 // ── 客户写入载荷：按角色剔除受限列（与 03 guard_customers_write 对齐）+ 只提交变更字段 ──
@@ -3288,10 +3307,16 @@ async function saveNewCustomer(andNext) {
     return;
   }
 
-  var dupOrder = xddFindDuplicateOrder(
+  var dupRows = null;
+  try {
+    dupRows = await xddLoadDuplicateCheckRows();
+  } catch (e) {
+    dupRows = null; // 索引加载失败时不拦截保存
+  }
+  var dupOrder = dupRows ? xddFindDuplicateOrder(
     {name: name, passport: passport, project: project},
-    xddAlreadyLoadedOrderRows()
-  );
+    dupRows
+  ) : null;
   if (dupOrder) {
     var dupNo = (dupOrder.customer_no != null && String(dupOrder.customer_no).trim() !== '')
       ? String(dupOrder.customer_no).trim() : '';
@@ -3355,8 +3380,8 @@ async function saveNewCustomer(andNext) {
   }
   const tr = document.createElement('tr');
   tr.innerHTML = `
-    <td style="text-align:center;font-weight:600;color:var(--accent);font-size:13px;">${rowCount}</td>
-    <td>${escHtml(name)}</td>
+    <td style="text-align:center;font-weight:600;color:var(--accent);font-size:13px;"><span class="xdd-cust-no">${rowCount}</span></td>
+    <td><span class="xdd-cust-name">${escHtml(name)}</span></td>
     <td>${escHtml(passport)}</td>
     <td>${escHtml(followup)}</td>
     <td><select class="proj-sel" onchange="syncCostFromProject(this)"><option value="">-- 请选择 --</option>${projOpts}</select></td>
@@ -3444,7 +3469,7 @@ async function saveNewCustomer(andNext) {
     var _liveTr = document.querySelector('#cust-tbody tr[data-sb-id="' + newCustId + '"]');
     if (_liveTr && _liveTr.dataset.custNo) _rcptNo = _liveTr.dataset.custNo;
   }
-  if (!_rcptNo && tr.cells[0] && tr.cells[0].textContent !== '…') _rcptNo = tr.cells[0].textContent;
+  if (!_rcptNo && tr.cells[0] && xddCustCellValue(tr.cells[0]) !== '…') _rcptNo = xddCustCellValue(tr.cells[0]);
   document.getElementById('r-no').textContent = (_rcptNo && _rcptNo !== '…') ? ('No.' + _rcptNo) : '—';
   if (typeof setReceiptStatusBadge === 'function') setReceiptStatusBadge('待递交');
   _reprintMode = false;
@@ -3488,9 +3513,9 @@ function reprintReceipt(btn) {
   var tr = btn.closest('tr');
   if (!tr) return;
   var cells = tr.cells;
-  var noNum = cells[0] ? cells[0].textContent.trim() : '';
-  var name = cells[1] ? cells[1].textContent.trim() : '';
-  var passport = cells[2] ? cells[2].textContent.trim() : '';
+  var noNum = xddCustCellValue(cells[0]);
+  var name = xddCustCellValue(cells[1]);
+  var passport = xddCustCellValue(cells[2]);
   var projSel = tr.querySelector('.proj-sel');
   var project = projSel ? projSel.value : '';
   var agent = cells[5] ? cells[5].textContent.trim() : '';
@@ -3560,7 +3585,7 @@ var _editModalTr = null;
 function openEditModal(tr) {
   _editModalTr = tr;
   var tds = tr.querySelectorAll('td');
-  function gt(i) { return tds[i] ? tds[i].textContent.trim() : ''; }
+  function gt(i) { return xddCustCellValue(tds[i]); }
   function gNum(i) { return gt(i).replace(/[^0-9.-]/g,'') || ''; }
   // Basic
   document.getElementById('em-name').value = gt(1);
@@ -3645,7 +3670,12 @@ async function saveEditModal() {
   }
   // P0：被角色锁定（disabled）的字段一律不回写，避免 staff / assistant_service 触碰写守卫
   function L(id) { var e = document.getElementById(id); return !!(e && e.disabled); }
-  function st(i, v) { if (tds[i]) tds[i].textContent = v; }
+  function st(i, v) {
+    if (!tds[i]) return;
+    var nameEl = i === 1 ? tds[i].querySelector('.xdd-cust-name') : null;
+    if (nameEl) nameEl.textContent = v;
+    else tds[i].textContent = v;
+  }
   function setSel(i, v) { var s=tds[i]?tds[i].querySelector('select'):null; if(!s) return; if (i === 4) xddEnsureProjSelectValue(s, v, '（原项目）'); else s.value=v; }
   if (!L('em-name')) st(1, document.getElementById('em-name').value.trim());
   if (!L('em-passport')) st(2, document.getElementById('em-passport').value.trim());
@@ -3703,11 +3733,14 @@ async function saveEditModal() {
   else window._xddSkipMarginGuardOnce = false;
   if (typeof syncDashboard==='function') syncDashboard();
   closeEditModal();
-  if (typeof xddCustIdxCacheClear === 'function') xddCustIdxCacheClear();
-  _gapRowsCache = [];
   var gapPage = document.getElementById('page-gaps');
-  if (gapPage && gapPage.classList.contains('active') && typeof xddLoadGapPage === 'function') xddLoadGapPage({bypassCache: true});
-  else if (typeof xddRefreshGapBadge === 'function') xddRefreshGapBadge();
+  if (gapPage && gapPage.classList.contains('active') && typeof xddLoadGapPage === 'function') {
+    if (typeof xddCustIdxCacheClear === 'function') xddCustIdxCacheClear();
+    _gapRowsCache = [];
+    xddLoadGapPage({bypassCache: true});
+  } else {
+    _gapBadgeDirty = true;
+  }
   } finally {
     xddSetSaveInFlight(false);
     xddSetEditSaveButton(false, false);
@@ -4047,8 +4080,8 @@ function xddAlreadyLoadedOrderRows() {
       add({
         id: tr.dataset.sbId || '',
         customer_no: tr.dataset.custNo || '',
-        name: tds[1] ? tds[1].textContent.trim() : '',
-        passport: tds[2] ? tds[2].textContent.trim() : '',
+        name: xddCustCellValue(tds[1]),
+        passport: xddCustCellValue(tds[2]),
         project: projSel ? projSel.value : (tr._xddOrig && tr._xddOrig.project) || '',
         submit_date: tds[6] ? tds[6].textContent.trim() : ((tr._xddOrig && tr._xddOrig.submit_date) || ''),
         status: statSel ? statSel.value : '',
@@ -4058,6 +4091,12 @@ function xddAlreadyLoadedOrderRows() {
     });
   }
   return out;
+}
+async function xddLoadDuplicateCheckRows() {
+  if (_gapRowsCache && _gapRowsCache.length) return _gapRowsCache;
+  var base = ['deleted_at=is.null', 'order=customer_no.desc,id.desc'];
+  var rows = await xddCustIdxGet(base, {});
+  return Array.isArray(rows) ? rows : [];
 }
 function xddBlank(v) {
   return v === null || v === undefined || String(v).trim() === '';
@@ -4091,10 +4130,20 @@ function xddOrderGaps(row) {
 function xddIsGapOrder(row) {
   return xddOrderGaps(row).length > 0;
 }
+function xddGapIsAdminOnly(label) {
+  return label === '缺卖价' || label === '卖价为0' || label === '缺本钱';
+}
+function xddActionableOrderGaps(row) {
+  var gaps = xddOrderGaps(row);
+  if (typeof xddIsAdmin === 'function' && xddIsAdmin()) return gaps;
+  return gaps.filter(function(g) { return !xddGapIsAdminOnly(g); });
+}
 var _gapScope = 'month';
 var _gapMonth = '';
 var _gapType = '';
 var _gapRowsCache = [];
+var _gapShownLimit = 100;
+var _gapBadgeDirty = false;
 function xddGapMonthNow() {
   return (typeof xddTodayMYT === 'function' ? xddTodayMYT() : '').slice(0, 7);
 }
@@ -4106,7 +4155,7 @@ function xddFilterGapRows(rows, opts) {
   var follower = opts.follower || '';
   var q = String(opts.q || '').trim().toLowerCase();
   return (rows || []).filter(function(r) {
-    var gaps = xddOrderGaps(r);
+    var gaps = (opts.actionableOnly ? xddActionableOrderGaps(r) : xddOrderGaps(r));
     if (!gaps.length) return false;
     if (scope === 'month' && String(r.submit_date || '').slice(0, 7) !== month) return false;
     if (gapType && gaps.indexOf(gapType) === -1) return false;
@@ -4128,7 +4177,7 @@ function xddSetGapBadge(n) {
   });
 }
 function xddApplyGapNavVisibility() {
-  var show = typeof xddPageAllowed === 'function' && xddPageAllowed('customers');
+  var show = typeof xddPageAllowed === 'function' && xddPageAllowed('gaps');
   ['nav-gaps-side', 'nav-gaps-bottom'].forEach(function(id) {
     var el = document.getElementById(id);
     if (el) el.style.display = show ? '' : 'none';
@@ -4141,14 +4190,15 @@ async function xddLoadGapIndex(bypass) {
   return _gapRowsCache;
 }
 async function xddRefreshGapBadge() {
-  if (typeof xddPageAllowed === 'function' && !xddPageAllowed('customers')) {
+  if (typeof xddPageAllowed === 'function' && !xddPageAllowed('gaps')) {
     xddSetGapBadge(0);
     return;
   }
   try {
     var rows = _gapRowsCache.length ? _gapRowsCache : await xddLoadGapIndex(false);
-    var n = xddFilterGapRows(rows, {scope: 'month', month: xddGapMonthNow()}).length;
+    var n = xddFilterGapRows(rows, {scope: 'month', month: xddGapMonthNow(), actionableOnly: true}).length;
     xddSetGapBadge(n);
+    _gapBadgeDirty = false;
   } catch (e) {}
 }
 function xddSetGapScope(scope, btn) {
@@ -4162,11 +4212,13 @@ function xddSetGapScope(scope, btn) {
     if (monthBtn) monthBtn.classList.toggle('active', btn === monthBtn);
     if (allBtn) allBtn.classList.toggle('active', btn === allBtn);
   }
+  _gapShownLimit = 100;
   xddRenderGapPage();
 }
 function xddSetGapMonth(ym) {
   _gapMonth = ym || xddGapMonthNow();
   _gapScope = ym ? 'month' : _gapScope;
+  _gapShownLimit = 100;
   xddRenderGapPage();
 }
 function xddGapCountMap(rows) {
@@ -4176,21 +4228,25 @@ function xddGapCountMap(rows) {
   });
   return map;
 }
-function xddRenderGapPage() {
+function xddRenderGapPage(keepLimit) {
   var list = document.getElementById('gap-list');
   if (!list) return;
+  if (!keepLimit) _gapShownLimit = 100;
   var month = _gapMonth || xddGapMonthNow();
   var followSel = document.getElementById('gap-follow-sel');
   var follower = followSel ? followSel.value : '';
   var q = ((document.getElementById('gap-search') || {}).value || '');
-  var scoped = xddFilterGapRows(_gapRowsCache, {scope: _gapScope, month: month});
+  var staffView = !(typeof xddIsAdmin === 'function' && xddIsAdmin());
+  var hint = document.getElementById('gap-role-hint');
+  if (hint) hint.style.display = staffView ? '' : 'none';
+  var scoped = xddFilterGapRows(_gapRowsCache, {scope: _gapScope, month: month, actionableOnly: staffView});
   var counts = xddGapCountMap(scoped);
   var chips = document.getElementById('gap-type-chips');
   if (chips) {
     var types = ['缺姓名', '缺护照号', '缺跟进人', '缺项目', '缺代理'];
     if ((typeof xddCanSeePassTo !== 'function') || xddCanSeePassTo()) types.push('缺Pass To', '待静香报');
-    if ((typeof xddCanSeePrice !== 'function') || xddCanSeePrice()) types.push('缺卖价', '卖价为0');
-    if ((typeof xddCanSeeCost === 'function') && xddCanSeeCost()) types.push('缺本钱');
+    if (!staffView && ((typeof xddCanSeePrice !== 'function') || xddCanSeePrice())) types.push('缺卖价', '卖价为0');
+    if (!staffView && (typeof xddCanSeeCost === 'function') && xddCanSeeCost()) types.push('缺本钱');
     chips.innerHTML = '<button class="gap-chip' + (!_gapType ? ' active' : '') + '" onclick="xddSetGapType(\'\')">全部 ' + scoped.length + '</button>' +
       types.map(function(t) {
         return '<button class="gap-chip' + (_gapType === t ? ' active' : '') + '" onclick="xddSetGapType(\'' + t + '\')">' + escHtml(t) + ' ' + (counts[t] || 0) + '</button>';
@@ -4216,25 +4272,34 @@ function xddRenderGapPage() {
     }).join('');
   }
   if (monthSel && month) monthSel.value = _gapScope === 'month' ? month : '';
-  var shown = xddFilterGapRows(_gapRowsCache, {scope: _gapScope, month: month, gapType: _gapType, follower: follower, q: q});
-  xddSetGapBadge(xddFilterGapRows(_gapRowsCache, {scope: 'month', month: xddGapMonthNow()}).length);
+  var shown = xddFilterGapRows(_gapRowsCache, {scope: _gapScope, month: month, gapType: _gapType, follower: follower, q: q, actionableOnly: staffView});
+  xddSetGapBadge(xddFilterGapRows(_gapRowsCache, {scope: 'month', month: xddGapMonthNow(), actionableOnly: staffView}).length);
   if (!shown.length) {
-    list.innerHTML = '<div class="empty">当前范围没有待补资料的订单</div>';
+    list.innerHTML = '<div class="empty">当前范围没有资料缺口订单</div>';
     return;
   }
-  list.innerHTML = shown.map(function(r) {
+  var pageRows = shown.slice(0, _gapShownLimit);
+  list.innerHTML = pageRows.map(function(r) {
     var tags = xddOrderGaps(r).map(function(g) {
-      return '<span class="xdd-anomaly-reason">' + escHtml(g) + '</span>';
+      var adminOnly = staffView && xddGapIsAdminOnly(g);
+      return '<span class="xdd-anomaly-reason' + (adminOnly ? ' is-admin-only' : '') + '">' + escHtml(adminOnly ? (g + '（仅管理员）') : g) + '</span>';
     }).join('');
     return '<div class="gap-card" onclick="xddOpenGapOrder(\'' + escHtml(r.id) + '\')">' +
       '<div class="gap-card-top"><span class="gap-card-no">#' + escHtml(r.customer_no != null ? r.customer_no : '') + '</span>' +
       '<span class="gap-card-name">' + escHtml(r.name || '（无姓名）') + '</span></div>' +
       '<div class="gap-card-follow">跟进人：' + escHtml(r.followup || '（空）') + '</div>' +
       '<div class="xdd-anomaly-reasons">' + tags + '</div></div>';
-  }).join('');
+  }).join('') + (shown.length > _gapShownLimit
+    ? '<button class="btn-secondary gap-load-more" onclick="xddGapLoadMore()">加载更多（已显示 ' + _gapShownLimit + ' / ' + shown.length + '）</button>'
+    : '');
+}
+function xddGapLoadMore() {
+  _gapShownLimit += 100;
+  xddRenderGapPage(true);
 }
 function xddSetGapType(t) {
   _gapType = t || '';
+  _gapShownLimit = 100;
   xddRenderGapPage();
 }
 async function xddLoadGapPage(opts) {
@@ -4245,8 +4310,8 @@ async function xddLoadGapPage(opts) {
     await xddLoadGapIndex(opts && opts.bypassCache);
     xddRenderGapPage();
   } catch (e) {
-    if (list) list.innerHTML = '<div class="empty">加载待补资料失败</div>';
-    xddShowError('加载待补资料失败：' + xddErrorText(e));
+    if (list) list.innerHTML = '<div class="empty">加载资料缺口失败</div>';
+    xddShowError('加载资料缺口失败：' + xddErrorText(e));
   }
 }
 async function xddOpenGapOrder(id) {
@@ -5523,8 +5588,8 @@ function buildAndInsertCustRow(d, tbody) {
   if (isCompleted) tr.classList.add('row-done');
   if (isUrgent) tr.classList.add('emg-row');
   tr.innerHTML =
-    '<td style="text-align:center;font-weight:600;color:var(--accent);font-size:13px;">' + rowCount + '</td>' +
-    '<td>' + escHtml(d.name||'') + anomalyHtml + '</td>' +
+    '<td style="text-align:center;font-weight:600;color:var(--accent);font-size:13px;"><span class="xdd-cust-no">' + rowCount + '</span>' + anomalyHtml + '</td>' +
+    '<td><span class="xdd-cust-name">' + escHtml(d.name||'') + '</span></td>' +
     '<td>' + escHtml(d.passport||'') + '</td>' +
     '<td>' + escHtml(d.followup||'') + '</td>' +
     '<td><select class="proj-sel" onchange="syncCostFromProject(this)"><option value="">-- 请选择 --</option>' + projOpts + '</select></td>' +
@@ -5585,7 +5650,12 @@ function renumberRows() {
   var total = (typeof _custTotalCount === 'number' && _custTotalCount > 0) ? _custTotalCount : allRows.length;
   // 改为显示真实单号 customers.customer_no；刚新增、尚未取回单号的行暂显示 '…'
   allRows.forEach(function(tr) {
-    if (tr.cells[0] && tr.dataset.sbId) tr.cells[0].textContent = tr.dataset.custNo ? tr.dataset.custNo : '…';
+    if (tr.cells[0] && tr.dataset.sbId) {
+      var noText = tr.dataset.custNo ? tr.dataset.custNo : '…';
+      var noEl = tr.cells[0].querySelector('.xdd-cust-no');
+      if (noEl) noEl.textContent = noText;
+      else tr.cells[0].textContent = noText;
+    }
   });
 }
 
@@ -5627,7 +5697,7 @@ window.saveFullRowToStorage = function(tr) {
   if (!sbId || sbId.startsWith('cust_')) return;
   var tds = tr.querySelectorAll('td');
   if (tds.length < 21) return;
-  function cellText(i) { return (tds[i] ? tds[i].textContent.trim() : ''); }
+  function cellText(i) { return xddCustCellValue(tds[i]); }
   var projSel = tr.querySelector('.proj-sel');
   var ctSel = tr.querySelector('.cost-type-sel');
   var progSel = tr.querySelector('.progress-sel');
@@ -5703,7 +5773,13 @@ function xddRestoreRowFromOrig(tr) {
   var o = tr && tr._xddOrig;
   if (!o) return;
   var tds = tr.querySelectorAll('td');
-  function txt(i, v) { if (tds[i]) tds[i].textContent = (v === null || v === undefined) ? '' : String(v); }
+  function txt(i, v) {
+    if (!tds[i]) return;
+    var text = (v === null || v === undefined) ? '' : String(v);
+    var nameEl = i === 1 ? tds[i].querySelector('.xdd-cust-name') : null;
+    if (nameEl) nameEl.textContent = text;
+    else tds[i].textContent = text;
+  }
   function num(v) { return (v === null || v === undefined || v === '') ? '' : String(v); }
   txt(1, o.name); txt(2, o.passport); txt(3, o.followup);
   var projSel = tr.querySelector('.proj-sel');
@@ -5733,7 +5809,7 @@ async function deleteCustomerRow(btn) {
   if (!tr) return;
   var sbId = tr.dataset.sbId || tr.dataset.custId;
   if (!sbId || sbId.startsWith('cust_')) { xddShowError('该记录尚未保存到数据库，无法删除'); return; }
-  var nm = tr.cells && tr.cells[1] ? tr.cells[1].textContent.trim() : '';
+  var nm = tr.cells && tr.cells[1] ? xddCustCellValue(tr.cells[1]) : '';
   var reason = await xddAskDeleteReason('删除客户' + (nm ? '：' + nm : ''));
   if (!reason) return;
   try { await sbSoftDelete('customers', sbId, reason); }

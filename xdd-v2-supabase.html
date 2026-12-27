@@ -823,7 +823,35 @@
     font-variant-numeric: tabular-nums; text-align: right; letter-spacing: -0.02em;
   }
   .contrib-profit-num em { font-style: normal; color: #8A6A12; }
-  .contrib-profit-note { color: rgba(255,255,255,0.72); font-size: 12px; margin: -4px 0 12px; }
+  .contrib-profit-note { color: rgba(255,255,255,0.72); font-size: 12px; margin: -4px 0 8px; }
+  .contrib-disclaimer { color: rgba(255,255,255,0.78); font-size: 12px; margin: 0 0 12px; line-height: 1.45; }
+  .contrib-pending-flag { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; color: #B91C1C; }
+  .contrib-oc-note { margin-top: 4px; font-size: 12px; color: #64748B; }
+  .contrib-reason {
+    position: fixed; inset: 0; z-index: 1000001; display: none; align-items: flex-end; justify-content: center;
+    background: rgba(15,23,42,0.45); padding: 16px;
+  }
+  .contrib-reason.is-open { display: flex; }
+  .contrib-reason-card {
+    width: min(100%, 420px); background: #fff; border-radius: 12px; padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .contrib-reason-card h3 { margin: 0 0 8px; font-size: 16px; color: #111; }
+  .contrib-reason-card p { margin: 0 0 10px; font-size: 13px; color: #334155; line-height: 1.45; }
+  .contrib-reason-card textarea {
+    width: 100%; min-height: 84px; box-sizing: border-box; padding: 10px 12px;
+    border: 1px solid #D1D5DB; border-radius: 8px; font-size: 16px; font-family: inherit;
+  }
+  .contrib-reason-err { min-height: 18px; margin-top: 6px; font-size: 12px; color: #B91C1C; }
+  .contrib-reason-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+  .contrib-reason-actions button {
+    min-height: 40px; padding: 8px 14px; border-radius: 8px; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .contrib-reason-actions .is-cancel { border: 1px solid #D1D5DB; background: #fff; color: #334155; }
+  .contrib-reason-actions .is-ok { border: none; background: #1E3A5F; color: #fff; }
+  @media (min-width: 769px) {
+    .contrib-reason { align-items: center; }
+  }
   .contrib-profit-tile { cursor: pointer; }
   .contrib-profit-sub { margin-top: 4px; font-size: 12px; color: #64748B; text-align: right; }
   .contrib-attention { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; box-shadow: var(--shadow); }
@@ -1431,6 +1459,7 @@
         <div class="contrib-note" id="contrib-launch-note" style="display:none;"></div>
         <div class="contrib-profit xdd-cost-only" id="contrib-profit"></div>
         <div class="contrib-profit-note xdd-cost-only" id="contrib-profit-note"></div>
+        <div class="contrib-disclaimer xdd-admin-only xdd-cost-only" id="contrib-disclaimer">预估利润不等于实收利润，不作为奖金或分佣依据。</div>
         <div class="contrib-ok xdd-admin-only" id="contrib-recon-ok">✓ 对账正常</div>
         <div class="contrib-attention xdd-admin-only" id="contrib-attention" style="display:none;"></div>
         <div class="contrib-empty" id="contrib-empty" style="display:none;">这个时间范围内暂无贡献数据。</div>
@@ -2311,7 +2340,7 @@ async function xddConfirmDeliveryForRow(tr, btn) {
     if (typeof xddApplyLifecycleContribChoice === 'function') {
       await xddApplyLifecycleContribChoice(id, 'deliverer', chosenDeliverer, {
         resultStatus: st, fromModal: fromModal, modalOrderId: _editModalTr && _editModalTr.dataset ? _editModalTr.dataset.sbId : '',
-        defaultStaffId: typeof xddCurrentStaffId === 'function' ? xddCurrentStaffId() : ''
+        keepDefault: typeof xddContribDelivererKeepDefault === 'function' ? xddContribDelivererKeepDefault(chosenDeliverer) : !chosenDeliverer
       });
     }
     if (typeof loadCustomersFromSupabase === 'function') await loadCustomersFromSupabase();
@@ -5238,6 +5267,19 @@ async function saveFinanceRecord() {
   </div>
 </div>
 
+<div id="xdd-contrib-reason" class="contrib-reason" hidden>
+  <div class="contrib-reason-card" role="dialog" aria-modal="true" aria-labelledby="xdd-contrib-reason-title">
+    <h3 id="xdd-contrib-reason-title">请填写原因</h3>
+    <p id="xdd-contrib-reason-text"></p>
+    <textarea id="xdd-contrib-reason-input" maxlength="200" rows="3" placeholder="请填写原因"></textarea>
+    <div class="contrib-reason-err" id="xdd-contrib-reason-err"></div>
+    <div class="contrib-reason-actions">
+      <button type="button" class="is-cancel" id="xdd-contrib-reason-cancel">取消</button>
+      <button type="button" class="is-ok" id="xdd-contrib-reason-ok">确认</button>
+    </div>
+  </div>
+</div>
+
 <!-- Emergency Side Panel -->
 <button id="emg-toggle-btn" onclick="toggleEmgPanel()" title="紧急处理">
   🚨<span id="emg-count-badge">0</span>
@@ -5795,7 +5837,7 @@ function xddContribIdBatches(ids, size) {
 function xddContribContribQueryForOrderIds(ids) {
   ids = (ids || []).filter(Boolean);
   if (!ids.length) return '';
-  return '?status=neq.superseded&customer_id=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=id,customer_id,staff_id,contribution_role,credit_weight,source,status,recorded_by_type,recorded_by_staff_id,created_at,client_origin,actual_executor_staff_id&order=id.asc';
+  return '?status=neq.superseded&customer_id=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=id,customer_id,staff_id,contribution_role,credit_weight,source,status,recorded_by_type,recorded_by_staff_id,created_at,client_origin,actual_executor_staff_id,note&order=id.asc';
 }
 function xddContribPendingOrdersQuery(ids) {
   ids = (ids || []).filter(Boolean);
@@ -5844,6 +5886,60 @@ function xddContribEscAttr(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+function xddContribReasonOk(reason) {
+  var r = String(reason == null ? '' : reason).trim();
+  return r.length > 0 && r.length <= 200;
+}
+function xddContribFormatNote(prefix, reason) {
+  var p = String(prefix || '').trim();
+  var r = String(reason == null ? '' : reason).trim();
+  if (!p || !xddContribReasonOk(r)) return '';
+  return (p.slice(-1) === '：' ? p : (p + '：')) + r;
+}
+function xddContribPendingLabel(hasPending, detailsOk) {
+  if (!detailsOk) return '可能含待确认';
+  return hasPending ? '含待确认' : '';
+}
+function xddContribTopProfitNote(opts) {
+  opts = opts || {};
+  var parts = ['按下单日期，含未完成', '合计 ' + Number(opts.orders || 0) + ' 单'];
+  if (opts.inferred === 'excluded') parts.push('利润不含历史推断');
+  else if (opts.inferred === 'included') parts.push('利润包含历史推断');
+  if (opts.pending) parts.push(opts.pending);
+  return parts.join(' · ');
+}
+function xddContribStaffHasPendingOpener(staffId, contribRows) {
+  return (contribRows || []).some(function(oc) {
+    return oc && oc.contribution_role === 'opener' && oc.status === 'pending_confirm' && String(oc.staff_id) === String(staffId);
+  });
+}
+function xddContribPeriodHasPendingOpener(contribRows) {
+  return (contribRows || []).some(function(oc) {
+    return oc && oc.contribution_role === 'opener' && oc.status === 'pending_confirm';
+  });
+}
+function xddContribDrillShouldIncludeInferred(kind, excludedInferred) {
+  if (kind === 'staff_orders') return false;
+  if (kind !== 'staff_profit' && kind !== 'period_profit') return false;
+  return !excludedInferred;
+}
+function xddContribOriginUpdate(opener, origin) {
+  var patch = {client_origin: origin};
+  if (!xddContribIsInferredSource(opener)) patch.source = 'manual';
+  return patch;
+}
+function xddContribSupersedePatch(row, note) {
+  var patch = {status: 'superseded', note: note};
+  if (!xddContribIsInferredSource(row)) patch.source = 'manual';
+  return patch;
+}
+function xddContribDelivererEmptyLabel() { return '保持系统记录'; }
+function xddContribDelivererKeepDefault(chosenStaffId) { return !chosenStaffId; }
+function xddContribRecordedStaffText(staffId, directory) {
+  if (staffId == null || staffId === '') return '当前登记：未指定';
+  var name = xddContribStaffNameById(directory, staffId);
+  return '当前登记：' + (name || '未知员工');
 }
 // ── XDD CONTRIB HELPERS END ──
 
@@ -6019,7 +6115,7 @@ function xddContribDrillBtn(kind, staff, arg, inner, extraStyle) {
     ' data-drill-staff="' + xddContribEscAttr(staff || '') + '"' +
     ' data-drill-arg="' + xddContribEscAttr(arg || '') + '">' + inner + '</button>';
 }
-function xddRenderContribProfit(summary, totals) {
+function xddRenderContribProfit(summary, totals, pendingLabel) {
   var box = document.getElementById('contrib-profit');
   var note = document.getElementById('contrib-profit-note');
   if (!box) return;
@@ -6032,10 +6128,12 @@ function xddRenderContribProfit(summary, totals) {
   box.innerHTML =
     '<button type="button" class="contrib-profit-tile" data-drill-kind="period_profit" data-drill-staff="" data-drill-arg="RM"><div class="contrib-profit-cur">RM 预估利润</div><div class="contrib-profit-num"><em>' + escHtml(xddContribFmtMoney(rmGp)) + '</em></div></button>' +
     '<button type="button" class="contrib-profit-tile" data-drill-kind="period_profit" data-drill-staff="" data-drill-arg="RMB"><div class="contrib-profit-cur">RMB 预估利润</div><div class="contrib-profit-num"><em>' + escHtml(xddContribFmtMoney(rmbGp)) + '</em></div></button>';
-  var extra = totals && totals.note ? (' · ' + totals.note) : '';
-  if (note) note.textContent = '按下单日期，含未完成 · 合计 ' + orders + ' 单' + extra;
+  var inferred = '';
+  if (totals && totals.excluded) inferred = 'excluded';
+  else if (totals && totals.hasInferred) inferred = 'included';
+  if (note) note.textContent = xddContribTopProfitNote({orders: orders, inferred: inferred, pending: pendingLabel || ''});
 }
-function xddContribTeamRowHtml(row, staff, profitOverride) {
+function xddContribTeamRowHtml(row, staff, profitOverride, pendingLabel) {
   var name = (staff && staff.display_name) || row.display_name || '';
   var pc = row.participation_counts || {};
   var shown = xddContribProfitDisplay(row, profitOverride);
@@ -6060,8 +6158,9 @@ function xddContribTeamRowHtml(row, staff, profitOverride) {
       ' · 净利润 ' + escHtml(xddContribFmtMoney(shown.rmbNet)) +
       (shown.detailNote ? ('<br>' + escHtml(shown.detailNote)) : '') + '</div>';
   }
+  var pendingHtml = pendingLabel ? ('<div class="contrib-pending-flag">' + escHtml(pendingLabel) + '</div>') : '';
   return '<div class="contrib-row" data-staff-code="' + xddContribEscAttr(code) + '">' +
-    '<div><div class="contrib-row-name">' + escHtml(name) + '</div><div class="contrib-row-part">' + bits.join(' · ') + '</div></div>' +
+    '<div><div class="contrib-row-name">' + escHtml(name) + '</div><div class="contrib-row-part">' + bits.join(' · ') + '</div>' + pendingHtml + '</div>' +
     '<div class="contrib-row-profit">' +
       (xddCanSeeCost() ? (xddContribDrillBtn('staff_profit', code, 'RM', '<span class="cur">RM 预估利润</span><span class="amt">' + escHtml(xddContribFmtMoney(shown.rm)) + '</span>') +
       xddContribDrillBtn('staff_profit', code, 'RMB', '<span class="cur">RMB 预估利润</span><span class="amt">' + escHtml(xddContribFmtMoney(shown.rmb)) + '</span>')) : '') +
@@ -6071,7 +6170,7 @@ function xddContribTeamRowHtml(row, staff, profitOverride) {
     detail +
     '</div>';
 }
-function xddRenderContribTeam(summary, directory, profitMap) {
+function xddRenderContribTeam(summary, directory, profitMap, contribRows, detailsOk) {
   var team = document.getElementById('contrib-team');
   var title = document.getElementById('contrib-team-title');
   if (!team) return;
@@ -6082,7 +6181,8 @@ function xddRenderContribTeam(summary, directory, profitMap) {
   ranked.forEach(function(row) {
     var staff = null;
     for (var i = 0; i < directory.length; i++) if (directory[i].staff_code === row.staff_code) staff = directory[i];
-    html += xddContribTeamRowHtml(row, staff, profitMap && staff ? profitMap[staff.staff_id] : null);
+    var pendingLabel = (detailsOk && staff && xddContribStaffHasPendingOpener(staff.staff_id, contribRows)) ? '含待确认' : '';
+    html += xddContribTeamRowHtml(row, staff, profitMap && staff ? profitMap[staff.staff_id] : null, pendingLabel);
   });
   team.innerHTML = html;
 }
@@ -6097,7 +6197,7 @@ function xddRenderContribSelf(summary) {
       return '<div class="contrib-self-card"><div class="lbl">' + escHtml(it[0]) + '</div><div class="n">' + escHtml(String(Number(it[1] || 0))) + '</div></div>';
     }).join('') + '</div>';
 }
-function xddRenderContribOther(summary, directory, prelaunchOrders, profitMap) {
+function xddRenderContribOther(summary, directory, prelaunchOrders, profitMap, contribRows, detailsOk) {
   var wrap = document.getElementById('contrib-other');
   var body = document.getElementById('contrib-other-body');
   if (!wrap || !body) return;
@@ -6107,7 +6207,8 @@ function xddRenderContribOther(summary, directory, prelaunchOrders, profitMap) {
   others.forEach(function(row) {
     var staff = null;
     for (var i = 0; i < directory.length; i++) if (directory[i].staff_code === row.staff_code) staff = directory[i];
-    html += xddContribTeamRowHtml(row, staff, profitMap && staff ? profitMap[staff.staff_id] : null);
+    var pendingLabel = (detailsOk && staff && xddContribStaffHasPendingOpener(staff.staff_id, contribRows)) ? '含待确认' : '';
+    html += xddContribTeamRowHtml(row, staff, profitMap && staff ? profitMap[staff.staff_id] : null, pendingLabel);
   });
   if (prelaunchOrders && prelaunchOrders.length) {
     html += '<div class="contrib-row"><div><div class="contrib-row-name">上线前旧单</div><div class="contrib-row-part">不计入待处理提醒</div></div>' +
@@ -6162,13 +6263,14 @@ function xddRenderPendingList(scroll) {
     var old = xddContribPendingAgeBad(r.created_at);
     var rec = r.recorded_by_type === 'ai' ? '系统代录' : '人工登记';
     var locked = r.contribution_role === 'opener' && o.status === '已完成';
+    var recorded = xddContribRecordedStaffText(r.staff_id, xddStaffDirectory);
     var actions = locked
       ? '<div class="contrib-pending-meta">该订单已完成，主责人记录只读。</div>'
       : ('<div class="contrib-pending-actions"><select id="pending-staff-' + escHtml(String(r.id)) + '"></select>' +
         '<button type="button" onclick="xddConfirmPendingRow(' + Number(r.id) + ')">确认</button></div>');
     return '<div class="contrib-pending-row"><div class="contrib-pending-meta' + (old ? ' is-bad' : '') + '">订单 #' + escHtml(String(o.customer_no || '—')) +
       ' · 跟进人 ' + escHtml(o.followup || '未填') + ' · ' + escHtml(xddContribRoleLabel(r.contribution_role)) +
-      ' · ' + escHtml(rec) + (old ? ' · 超过24小时' : '') + '</div>' + actions + '</div>';
+      ' · ' + escHtml(recorded) + ' · ' + escHtml(rec) + (old ? ' · 超过24小时' : '') + '</div>' + actions + '</div>';
   }).join('') || '<div class="contrib-pending-meta">暂无待确认记录。</div>';
   rows.forEach(function(r) {
     var o = ordersById[r.customer_id] || {};
@@ -6176,18 +6278,54 @@ function xddRenderPendingList(scroll) {
   });
   if (scroll && wrap.scrollIntoView) try { wrap.scrollIntoView({block: 'start'}); } catch (e) {}
 }
+function xddContribAskReason(message) {
+  return new Promise(function(resolve) {
+    var wrap = document.getElementById('xdd-contrib-reason');
+    var text = document.getElementById('xdd-contrib-reason-text');
+    var input = document.getElementById('xdd-contrib-reason-input');
+    var err = document.getElementById('xdd-contrib-reason-err');
+    var ok = document.getElementById('xdd-contrib-reason-ok');
+    var cancel = document.getElementById('xdd-contrib-reason-cancel');
+    if (!wrap || !input || !ok || !cancel) { resolve(null); return; }
+    if (text) text.textContent = message || '请填写原因后再继续。';
+    input.value = '';
+    if (err) err.textContent = '';
+    wrap.hidden = false;
+    wrap.classList.add('is-open');
+    function close(val) {
+      wrap.classList.remove('is-open');
+      wrap.hidden = true;
+      ok.onclick = null;
+      cancel.onclick = null;
+      resolve(val);
+    }
+    ok.onclick = function() {
+      var reason = String(input.value || '').trim();
+      if (!xddContribReasonOk(reason)) {
+        if (err) err.textContent = reason ? '原因不能超过 200 字。' : '请填写原因。';
+        return;
+      }
+      close(reason);
+    };
+    cancel.onclick = function() { close(null); };
+    try { input.focus(); } catch (e) {}
+  });
+}
 async function xddConfirmPendingRow(id) {
   var sel = document.getElementById('pending-staff-' + id);
   var staffId = sel && sel.value ? Number(sel.value) : null;
   if (!staffId) { xddContribWarn('请选择要确认的员工。'); return; }
   if (xddContribWriteInFlight) return;
+  var reason = await xddContribAskReason('确认这条待确认贡献前，请填写原因。');
+  if (!reason) return;
   xddContribWriteInFlight = true;
   try {
     await xddContribPatch(id, {
       staff_id: staffId, status: 'confirmed', source: 'manual',
       actual_executor_staff_id: staffId,
       confirmed_by: xddSession && xddSession.user && xddSession.user.id,
-      confirmed_at: new Date().toISOString()
+      confirmed_at: new Date().toISOString(),
+      note: xddContribFormatNote('确认', reason)
     });
     await xddLoadContributionDashboard();
     xddRenderPendingList(true);
@@ -6208,25 +6346,34 @@ function xddOpenContribDrill(kind, staffCode, currencyOrRole) {
   (xddStaffDirectory || []).forEach(function(s) { if (s.staff_code === staffCode) staff = s; });
   var rows = [];
   if (kind === 'staff_orders' || kind === 'staff_profit' || kind === 'staff_role') {
+    var staffExcluded = !!(staff && xddContribCache.staffExcluded && xddContribCache.staffExcluded[staff.staff_id]);
+    var includeStaffInferred = xddContribDrillShouldIncludeInferred(kind, staffExcluded);
     contribs.forEach(function(oc) {
       if (oc.status === 'superseded') return;
       if (kind === 'staff_role') {
         if (oc.contribution_role !== currencyOrRole) return;
       } else if (oc.contribution_role !== 'opener') return;
-      if (xddContribIsInferredSource(oc)) return;
+      if (!includeStaffInferred && xddContribIsInferredSource(oc)) return;
       if (!staff || String(oc.staff_id) !== String(staff.staff_id)) return;
       var o = ordersById[oc.customer_id];
       if (!o || !xddContribInScopeOrder(o, start, end)) return;
       if (kind === 'staff_profit' && currencyOrRole && xddContribOrderCurrency(o) !== currencyOrRole) return;
-      rows.push({customer_no: o.customer_no, followup: o.followup, role: xddContribRoleLabel(oc.contribution_role), status: xddContribStatusLabel(oc.status)});
+      rows.push({
+        customer_no: o.customer_no,
+        followup: o.followup,
+        role: xddContribRoleLabel(oc.contribution_role),
+        status: xddContribIsInferredSource(oc) ? '历史推断' : xddContribStatusLabel(oc.status)
+      });
     });
     xddContribDrill.title = (staff && staff.display_name ? staff.display_name : '') +
       (kind === 'staff_profit' ? (' · ' + (currencyOrRole || '') + ' 预估利润相关订单') : (kind === 'staff_role' ? (' · ' + xddContribRoleLabel(currencyOrRole)) : ' · 主责订单'));
   } else if (kind === 'period_profit') {
+    var includePeriodInferred = xddContribDrillShouldIncludeInferred('period_profit', !!xddContribCache.periodExcluded);
     orders.forEach(function(o) {
       if (currencyOrRole && xddContribOrderCurrency(o) !== currencyOrRole) return;
-      if (xddContribOrderAllOpenersInferred(o.id, contribs)) return;
-      rows.push({customer_no: o.customer_no, followup: o.followup, role: currencyOrRole || '订单', status: o.status || ''});
+      var allInferred = xddContribOrderAllOpenersInferred(o.id, contribs);
+      if (!includePeriodInferred && allInferred) return;
+      rows.push({customer_no: o.customer_no, followup: o.followup, role: currencyOrRole || '订单', status: allInferred ? '历史推断' : (o.status || '')});
     });
     xddContribDrill.title = (currencyOrRole || '') + ' 预估利润相关订单';
   } else if (kind === 'unattributed') {
@@ -6300,7 +6447,7 @@ async function xddLoadContributionDashboard() {
   }
   if (range.beforeLaunch) {
     if (empty) { empty.style.display = 'block'; empty.textContent = '贡献统计自 2026-12-27 起算，该时段暂无数据。'; }
-    ['contrib-profit', 'contrib-team', 'contrib-self', 'contrib-attention', 'contrib-pending', 'contrib-drill'].forEach(function(id) { var el = document.getElementById(id); if (el) { if (id === 'contrib-profit' || id === 'contrib-team' || id === 'contrib-self') el.innerHTML = ''; else el.style.display = 'none'; } });
+    ['contrib-profit', 'contrib-profit-note', 'contrib-team', 'contrib-self', 'contrib-attention', 'contrib-pending', 'contrib-drill'].forEach(function(id) { var el = document.getElementById(id); if (el) { if (id === 'contrib-profit' || id === 'contrib-team' || id === 'contrib-self') el.innerHTML = ''; else if (id === 'contrib-profit-note') el.textContent = ''; else el.style.display = 'none'; } });
     var other = document.getElementById('contrib-other'); if (other) other.style.display = 'none';
     return;
   }
@@ -6344,10 +6491,20 @@ async function xddLoadContributionDashboard() {
         confirmedTotals = {
           rm: Number((recon.rm && recon.rm.actual_gross_profit) || 0),
           rmb: Number((recon.rmb && recon.rmb.actual_gross_profit) || 0),
+          hasInferred: true,
+          excluded: false,
           note: '包含历史推断'
         };
       }
     }
+    var staffExcluded = {};
+    (xddStaffDirectory || []).forEach(function(s) {
+      var rpcRow = ((summary && summary.by_staff) || []).filter(function(r) { return r.staff_code === s.staff_code; })[0];
+      staffExcluded[s.staff_id] = !rpcRow || !xddContribHasInferred(rpcRow) || !!(profitMap[s.staff_id] && profitMap[s.staff_id].valid);
+    });
+    xddContribCache.staffExcluded = staffExcluded;
+    xddContribCache.periodExcluded = !(confirmedTotals && confirmedTotals.hasInferred) || !!(confirmedTotals && confirmedTotals.excluded);
+    var pendingLabel = xddContribPendingLabel(detailsOk && xddContribPeriodHasPendingOpener(scope.contribs), detailsOk);
     var hasOpeners = {};
     scope.contribs.forEach(function(oc) { if (oc.contribution_role === 'opener' && oc.status !== 'superseded') hasOpeners[oc.customer_id] = 1; });
     var postUnattr = detailsOk ? scope.orders.filter(function(o) { return xddContribIsPostLaunch(o.created_at) && !hasOpeners[o.id]; }) : [];
@@ -6360,11 +6517,11 @@ async function xddLoadContributionDashboard() {
       empty.textContent = '这个时间范围内暂无贡献数据。';
     }
     if (isAdmin && empty) empty.style.display = 'none';
-    xddRenderContribProfit(summary, confirmedTotals);
+    xddRenderContribProfit(summary, confirmedTotals, pendingLabel);
     xddRenderContribAttention(scope.pending, postUnattr, summary && summary.reconciliation, summary && summary.governance, detailsOk);
-    xddRenderContribTeam(summary, xddStaffDirectory, profitMap);
+    xddRenderContribTeam(summary, xddStaffDirectory, profitMap, scope.contribs, detailsOk);
     xddRenderContribSelf(summary);
-    xddRenderContribOther(summary, xddStaffDirectory, prelaunch, profitMap);
+    xddRenderContribOther(summary, xddStaffDirectory, prelaunch, profitMap, scope.contribs, detailsOk);
     var pendingWrap = document.getElementById('contrib-pending');
     if (pendingWrap) pendingWrap.style.display = 'none';
     var drill = document.getElementById('contrib-drill');
@@ -6431,6 +6588,7 @@ async function xddRenderOrderContribPanel(tr) {
         (when ? ' · ' + escHtml(when) : '') +
         (r.contribution_role === 'opener' && r.client_origin ? ' · ' + escHtml(xddContribOriginLabel(r.client_origin)) : '') +
         remove +
+        (r.note ? ('<div class="contrib-oc-note">' + escHtml(r.note) + '</div>') : '') +
         '</div>';
     }).join('') || '<div class="contrib-oc-row">暂无贡献记录。</div>';
     var opener = (rows || []).filter(function(r) { return r.contribution_role === 'opener' && r.status !== 'superseded'; })[0];
@@ -6442,9 +6600,9 @@ async function xddRenderOrderContribPanel(tr) {
     }
     (rows || []).forEach(function(r) {
       if (r.status === 'pending_confirm' && !(locked && r.contribution_role === 'opener')) {
-        html += '<div class="contrib-action-line"><span>待确认 · ' + escHtml(xddContribRoleLabel(r.contribution_role)) + '</span><select id="em-oc-confirm-' + Number(r.id) + '"></select><button type="button" onclick="xddConfirmOrderPending(' + Number(r.id) + ')">确认</button></div>';
+        html += '<div class="contrib-action-line"><span>待确认 · ' + escHtml(xddContribRoleLabel(r.contribution_role)) + ' · ' + escHtml(xddContribRecordedStaffText(r.staff_id, xddStaffDirectory)) + '</span><select id="em-oc-confirm-' + Number(r.id) + '"></select><button type="button" onclick="xddConfirmOrderPending(' + Number(r.id) + ')">确认</button></div>';
       } else if (r.status === 'pending_confirm' && locked && r.contribution_role === 'opener') {
-        html += '<div class="contrib-action-line"><span>待确认主责人已锁定，订单已完成。</span></div>';
+        html += '<div class="contrib-action-line"><span>待确认主责人已锁定，订单已完成。 · ' + escHtml(xddContribRecordedStaffText(r.staff_id, xddStaffDirectory)) + '</span></div>';
       }
     });
     actEl.innerHTML = html;
@@ -6484,9 +6642,15 @@ async function xddAddOrderParticipant() {
 }
 async function xddRemoveOrderParticipant(id) {
   if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight) return;
+  var panel = document.getElementById('em-contrib-panel');
+  var orderId = xddContribPanelOrderId();
+  var row = ((panel && panel._xddRows) || []).filter(function(r) { return String(r.id) === String(id); })[0];
+  var reason = await xddContribAskReason('移除参与人前，请填写原因。取消则不会保存。');
+  if (!reason) return;
+  if (!xddContribPanelMatchesCurrent() || xddContribPanelOrderId() !== orderId || xddContribWriteInFlight) return;
   xddContribWriteInFlight = true; xddContribSetPanelBusy(true);
   try {
-    await xddContribPatch(id, {status: 'superseded', source: 'manual'});
+    await xddContribPatch(id, xddContribSupersedePatch(row, xddContribFormatNote('移除', reason)));
     await xddRenderOrderContribPanel(_editModalTr);
   } catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); }
   finally { xddContribWriteInFlight = false; xddContribSetPanelBusy(false); }
@@ -6494,11 +6658,24 @@ async function xddRemoveOrderParticipant(id) {
 async function xddReassignOpener() {
   if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight) return;
   var panel = document.getElementById('em-contrib-panel');
+  var orderId = xddContribPanelOrderId();
   var staffId = Number((document.getElementById('em-oc-opener-staff') || {}).value || 0);
   if (!panel || !panel._xddOpenerId || !staffId) { xddContribPanelMsg('请选择主责人。', true); return; }
+  var opener = ((panel._xddRows) || []).filter(function(r) { return String(r.id) === String(panel._xddOpenerId); })[0];
+  var inferred = xddContribIsInferredSource(opener);
+  var msg = inferred
+    ? '改派后，这条历史推断记录会变成已确认，并计入主数字。请填写原因。'
+    : '改派主责人前，请填写原因。取消则不会保存。';
+  var reason = await xddContribAskReason(msg);
+  if (!reason) return;
+  if (!xddContribPanelMatchesCurrent() || xddContribPanelOrderId() !== orderId || xddContribWriteInFlight) return;
   xddContribWriteInFlight = true; xddContribSetPanelBusy(true);
   try {
-    await xddContribPatch(panel._xddOpenerId, {staff_id: staffId, actual_executor_staff_id: staffId, source: 'manual', status: 'confirmed', confirmed_by: xddSession && xddSession.user && xddSession.user.id, confirmed_at: new Date().toISOString()});
+    await xddContribPatch(panel._xddOpenerId, {
+      staff_id: staffId, actual_executor_staff_id: staffId, source: 'manual', status: 'confirmed',
+      confirmed_by: xddSession && xddSession.user && xddSession.user.id, confirmed_at: new Date().toISOString(),
+      note: xddContribFormatNote(inferred ? '原历史推断，改派' : '改派', reason)
+    });
     await xddRenderOrderContribPanel(_editModalTr);
   } catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); }
   finally { xddContribWriteInFlight = false; xddContribSetPanelBusy(false); }
@@ -6508,27 +6685,36 @@ async function xddSetOpenerOrigin() {
   var panel = document.getElementById('em-contrib-panel');
   var origin = (document.getElementById('em-oc-origin') || {}).value;
   if (!panel || !panel._xddOpenerId) return;
+  var opener = ((panel._xddRows) || []).filter(function(r) { return String(r.id) === String(panel._xddOpenerId); })[0];
   xddContribWriteInFlight = true; xddContribSetPanelBusy(true);
   try {
-    await xddContribPatch(panel._xddOpenerId, {client_origin: origin, source: 'manual'});
+    await xddContribPatch(panel._xddOpenerId, xddContribOriginUpdate(opener, origin));
     await xddRenderOrderContribPanel(_editModalTr);
   } catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); }
   finally { xddContribWriteInFlight = false; xddContribSetPanelBusy(false); }
 }
 async function xddConfirmOrderPending(id) {
   if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight) return;
+  var orderId = xddContribPanelOrderId();
   var staffId = Number((document.getElementById('em-oc-confirm-' + id) || {}).value || 0);
   if (!staffId) { xddContribPanelMsg('请选择要确认的员工。', true); return; }
+  var reason = await xddContribAskReason('确认这条待确认贡献前，请填写原因。取消则不会保存。');
+  if (!reason) return;
+  if (!xddContribPanelMatchesCurrent() || xddContribPanelOrderId() !== orderId || xddContribWriteInFlight) return;
   xddContribWriteInFlight = true; xddContribSetPanelBusy(true);
   try {
-    await xddContribPatch(id, {staff_id: staffId, status: 'confirmed', source: 'manual', actual_executor_staff_id: staffId, confirmed_by: xddSession && xddSession.user && xddSession.user.id, confirmed_at: new Date().toISOString()});
+    await xddContribPatch(id, {
+      staff_id: staffId, status: 'confirmed', source: 'manual', actual_executor_staff_id: staffId,
+      confirmed_by: xddSession && xddSession.user && xddSession.user.id, confirmed_at: new Date().toISOString(),
+      note: xddContribFormatNote('确认', reason)
+    });
     await xddRenderOrderContribPanel(_editModalTr);
   } catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); }
   finally { xddContribWriteInFlight = false; xddContribSetPanelBusy(false); }
 }
 function xddFillLifecycleStaffPickers(tr) {
   if (!xddIsAdmin()) return;
-  xddFillStaffIdSelect(document.getElementById('em-deliverer-staff'), xddCurrentStaffId(), '请选择');
+  xddFillStaffIdSelect(document.getElementById('em-deliverer-staff'), '', xddContribDelivererEmptyLabel());
   xddFillStaffIdSelect(document.getElementById('em-payfollow-staff'), '', '保持默认（该单主责人）');
 }
 async function xddApplyLifecycleContribChoice(customerId, role, chosenStaffId, opts) {
@@ -6549,10 +6735,12 @@ async function xddApplyLifecycleContribChoice(customerId, role, chosenStaffId, o
     var row = rows && rows[0];
     if (!row) { xddContribWarn('订单操作已成功，但未找到自动生成的' + xddContribRoleLabel(role) + '记录。'); return; }
     if (String(row.staff_id) === String(chosen) && row.status === 'confirmed') return;
-    await xddContribPatch(row.id, {
-      staff_id: chosen, actual_executor_staff_id: chosen, status: 'confirmed', source: 'manual',
+    var lifePatch = {
+      staff_id: chosen, actual_executor_staff_id: chosen, status: 'confirmed',
       confirmed_by: xddSession && xddSession.user && xddSession.user.id, confirmed_at: new Date().toISOString()
-    });
+    };
+    if (!xddContribIsInferredSource(row)) lifePatch.source = 'manual';
+    await xddContribPatch(row.id, lifePatch);
   } catch (e) {
     xddContribWarn('订单操作已成功，但更新' + xddContribRoleLabel(role) + '失败：' + xddContribErrorMessage(e));
   }

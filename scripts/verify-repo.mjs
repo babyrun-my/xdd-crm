@@ -305,7 +305,7 @@ function checkContributionHelpers() {
   }
   let api;
   try {
-    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribAcceptOverride,xddContribProfitDisplay,xddContribAdjustPeriodTotals,xddContribOrderCurrency,xddContribNormSubmitDate};')();
+    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribAcceptOverride,xddContribProfitDisplay,xddContribAdjustPeriodTotals,xddContribOrderCurrency,xddContribNormSubmitDate,xddContribReasonOk,xddContribFormatNote,xddContribPendingLabel,xddContribTopProfitNote,xddContribStaffHasPendingOpener,xddContribPeriodHasPendingOpener,xddContribDrillShouldIncludeInferred,xddContribOriginUpdate,xddContribSupersedePatch,xddContribDelivererEmptyLabel,xddContribDelivererKeepDefault,xddContribRecordedStaffText};')();
   } catch (err) {
     fail('contribution helpers failed to evaluate: ' + err.message);
     return;
@@ -496,6 +496,72 @@ function checkContributionHelpers() {
   if (/onclick\s*=\s*["'][^"']*staff_code/.test(html) || /onclick="xddOpenContribDrill\([^"]*staff_code/.test(html)) {
     fail('staff_code must not be interpolated into onclick attributes');
   } else pass('staff_code is not interpolated into onclick attributes');
+
+  if (/onclick\s*=\s*["'][^"']*xddOpenContribDrill/.test(html)) {
+    fail('xddOpenContribDrill must not appear in any inline onclick attribute');
+  } else pass('xddOpenContribDrill is not used in inline onclick attributes');
+
+  const otherFn = extractNamedFunction(html, 'xddRenderContribOther');
+  if (!otherFn || otherFn.indexOf('profitMap') === -1 || otherFn.indexOf('profitMap && staff ? profitMap[staff.staff_id]') === -1) {
+    fail('xddRenderContribOther must receive and use profitMap');
+  } else pass('xddRenderContribOther receives and uses profitMap');
+
+  if (api.xddContribReasonOk('') || api.xddContribReasonOk('   ') || api.xddContribReasonOk('x'.repeat(201)) || !api.xddContribReasonOk('核对后确认')) {
+    fail('reason validation must reject empty or overlong reasons');
+  } else pass('reason validation requires a non-empty reason up to 200 characters');
+
+  if (api.xddContribFormatNote('改派', ' 人手调整 ') !== '改派：人手调整' || api.xddContribFormatNote('原历史推断，改派', '核对') !== '原历史推断，改派：核对' || api.xddContribFormatNote('确认', '') !== '') {
+    fail('note formatting must prefix the action and keep the reason');
+  } else pass('note formatting prefixes the action');
+
+  if (api.xddContribPendingLabel(true, true) !== '含待确认' || api.xddContribPendingLabel(false, true) !== '' || api.xddContribPendingLabel(false, false) !== '可能含待确认') {
+    fail('pending label helper returned unexpected text');
+  } else pass('pending label helper covers confirmed and unavailable details');
+
+  if (!api.xddContribStaffHasPendingOpener(3, [{staff_id: 3, contribution_role: 'opener', status: 'pending_confirm'}]) || api.xddContribStaffHasPendingOpener(2, [{staff_id: 3, contribution_role: 'opener', status: 'pending_confirm'}])) {
+    fail('staff pending opener helper must match the current staff');
+  } else pass('staff pending opener helper matches the current staff');
+
+  const topNote = api.xddContribTopProfitNote({orders: 4, inferred: 'excluded', pending: '含待确认'});
+  if (topNote.indexOf('利润不含历史推断') === -1 || topNote.indexOf('含待确认') === -1 || topNote.indexOf('不含历史推断') === topNote.indexOf('利润不含历史推断')) {
+    fail('top profit note must use 利润不含历史推断 and 含待确认: ' + topNote);
+  } else pass('top profit note uses 利润不含历史推断 and pending text');
+  if (api.xddContribTopProfitNote({orders: 1, inferred: 'included', pending: '可能含待确认'}).indexOf('利润包含历史推断') === -1) {
+    fail('top profit note must use 利润包含历史推断');
+  } else pass('top profit note uses 利润包含历史推断');
+
+  if (api.xddContribDrillShouldIncludeInferred('staff_orders', false) || !api.xddContribDrillShouldIncludeInferred('staff_profit', false) || api.xddContribDrillShouldIncludeInferred('staff_profit', true) || !api.xddContribDrillShouldIncludeInferred('period_profit', false)) {
+    fail('drill-down inferred inclusion must follow the displayed profit basis');
+  } else pass('drill-down inferred inclusion follows the displayed profit basis');
+
+  const inferredPatch = api.xddContribOriginUpdate({source: 'historical_inferred'}, 'self_owned');
+  const manualPatch = api.xddContribOriginUpdate({source: 'auto_trigger'}, 'company');
+  if (inferredPatch.source || inferredPatch.client_origin !== 'self_owned' || manualPatch.source !== 'manual') {
+    fail('inferred origin update must leave source unchanged: ' + JSON.stringify(inferredPatch));
+  } else pass('inferred origin update leaves source unchanged');
+
+  const inferredRemove = api.xddContribSupersedePatch({source: 'historical_inferred'}, '移除：重复登记');
+  if (inferredRemove.source || inferredRemove.status !== 'superseded') {
+    fail('removing an inferred participant must not drop historical_inferred');
+  } else pass('removing an inferred participant keeps historical_inferred');
+
+  if (api.xddContribDelivererEmptyLabel() !== '保持系统记录' || !api.xddContribDelivererKeepDefault('') || api.xddContribDelivererKeepDefault('1')) {
+    fail('deliverer default must stay on 保持系统记录 until an explicit choice');
+  } else pass('deliverer default stays on 保持系统记录');
+  if (api.xddContribShouldPatchLifecycle({isAdmin: true, resultStatus: 'delivered', fromModal: true, modalOrderId: 'a', actionOrderId: 'a', chosenStaffId: 1, keepDefault: false})) {
+    // explicit current admin choice should patch even without defaultStaffId
+  } else fail('explicit deliverer choice of the current admin must still patch');
+  if (api.xddContribShouldPatchLifecycle({isAdmin: true, resultStatus: 'delivered', fromModal: true, chosenStaffId: '', keepDefault: true})) {
+    fail('empty deliverer default must not patch');
+  } else pass('explicit deliverer choice patches and empty default does not');
+
+  if (api.xddContribRecordedStaffText(null, []) !== '当前登记：未指定' || api.xddContribRecordedStaffText(2, [{staff_id: 2, display_name: '员工甲'}]) !== '当前登记：员工甲') {
+    fail('recorded staff text must show the current name or 未指定');
+  } else pass('recorded staff text shows the current name or 未指定');
+
+  if (html.indexOf('预估利润不等于实收利润，不作为奖金或分佣依据。') === -1) {
+    fail('admin contribution dashboard must show the fixed profit disclaimer');
+  } else pass('admin contribution dashboard shows the fixed profit disclaimer');
 }
 
 function extractNamedFunction(src, name) {

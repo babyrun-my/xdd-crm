@@ -1019,7 +1019,7 @@ function checkSalesReportHelpers() {
   }
   let api;
   try {
-    api = new Function(src + '\nreturn {xddSalesReportCanSee,xddSalesReportYears,xddSalesReportDefaultYear,xddSalesReportVisibleMonths,xddSalesReportFromSummary,xddSalesReportAggregateRows,xddSalesReportValue,xddSalesReportTrend,xddSalesReportTrendColor,xddSalesReportDelta,xddSalesReportBuildView,xddSalesReportSegments,xddSalesReportNeededMonths,xddSalesReportPrevYm};')();
+    api = new Function(src + '\nreturn {xddSalesReportCanSee,xddSalesReportYears,xddSalesReportDefaultYear,xddSalesReportEarliestYm,xddSalesReportVisibleMonths,xddSalesReportFromSummary,xddSalesReportAggregateRows,xddSalesReportOrders,xddSalesReportValue,xddSalesReportCompact,xddSalesReportTrend,xddSalesReportTrendColor,xddSalesReportDelta,xddSalesReportBuildView,xddSalesReportSegments,xddSalesReportNeededMonths,xddSalesReportRowsQuery,xddSalesReportPrevYm};')();
   } catch (err) {
     fail('sales report helpers failed to evaluate: ' + err.message);
     return;
@@ -1050,19 +1050,25 @@ function checkSalesReportHelpers() {
   if (years.join(',') !== '2026,2025,2024') fail('year picker must list years that have data: ' + years.join(','));
   else pass('year picker lists years that have data');
 
-  const visible = api.xddSalesReportVisibleMonths('2026', '2026-03');
+  const visible = api.xddSalesReportVisibleMonths('2026', '2026-03', ['2026-01']);
   if (visible.length !== 3 || visible[2].ym !== '2026-03' || !visible[2].inProgress || visible.some(m => m.ym > '2026-03')) {
     fail('future months must be omitted and the current month marked in progress: ' + JSON.stringify(visible));
   } else pass('future months are omitted and the current month is marked in progress');
-  if (api.xddSalesReportVisibleMonths('2025', '2026-03').length !== 12) fail('a past year must show all 12 months');
-  else pass('a past year shows all 12 months');
+  const midYear = api.xddSalesReportVisibleMonths('2026', '2026-12', ['2026-07', '2026-09', '2026-12']);
+  if (midYear.length !== 6 || midYear[0].ym !== '2026-07' || midYear.some(m => m.ym < '2026-07') || !midYear.some(m => m.ym === '2026-08')) {
+    fail('chart and table must start at the first month with data and keep later gap months: ' + JSON.stringify(midYear.map(m => m.ym)));
+  } else pass('visible months start at the first month with data and keep later gaps');
+  if (api.xddSalesReportVisibleMonths('2025', '2026-03', ['2025-04']).length !== 9) fail('a past year must start at its first month with data');
+  else pass('a past year starts at its first month with data');
+  if (api.xddSalesReportEarliestYm(['2026-09', '2026-07', 'bad']) !== '2026-07') fail('earliest month must come from available months');
+  else pass('earliest month is derived from available months');
 
   if (api.xddSalesReportFromSummary({month: '2026-12', month_customers: 8, month_rev_rm: null, month_rev_rmb: null, month_profit_rm: null, month_profit_rmb: null})) {
     fail('null money fields must not be treated as visible sales figures');
   } else pass('null money fields are rejected');
   const fromRpc = api.xddSalesReportFromSummary({month: '2026-12', month_customers: 8, month_rev_rm: 100, month_rev_rmb: 20, month_profit_rm: 40, month_profit_rmb: 5});
-  if (!fromRpc || fromRpc.revRm !== 100 || fromRpc.profitRm !== 40 || fromRpc.orders !== 8) fail('RPC month summary mapping failed');
-  else pass('RPC month summary maps to homepage card fields');
+  if (!fromRpc || fromRpc.revRm !== 100 || fromRpc.profitRm !== 40) fail('RPC month summary mapping failed');
+  else pass('RPC month summary maps to homepage card money fields');
 
   const agg = api.xddSalesReportAggregateRows([
     {submit_date: '2026-12-02', status: '已完成', price: 100, cost: 40, extra_fee: 9, share_profit: 7, cost_type: 'RM'},
@@ -1071,13 +1077,19 @@ function checkSalesReportHelpers() {
     {submit_date: '2026-12-05', status: '已完成', price: 70, cost: 10, cost_type: 'RM', deleted_at: '2026-12-06'},
     {submit_date: '2026-11-01', status: '已完成', price: 30, cost: 5, cost_type: 'RM'},
   ]);
-  if (!agg['2026-12'] || agg['2026-12'].orders !== 3 || agg['2026-12'].revRm !== 100 || agg['2026-12'].profitRm !== 60 || agg['2026-12'].revRmb !== 50 || agg['2026-12'].profitRmb !== 40) {
-    fail('fallback totals must match homepage RPC rules: ' + JSON.stringify(agg['2026-12']));
-  } else pass('fallback totals use price and price-cost, exclude cancelled and deleted, and keep currencies apart');
+  if (!agg['2026-12'] || agg['2026-12'].ordersRm !== 1 || agg['2026-12'].ordersRmb !== 1 || agg['2026-12'].revRm !== 100 || agg['2026-12'].profitRm !== 60 || agg['2026-12'].revRmb !== 50 || agg['2026-12'].profitRmb !== 40) {
+    fail('order counts and money must follow currency and homepage RPC rules: ' + JSON.stringify(agg['2026-12']));
+  } else pass('order counts follow currency and exclude cancelled and deleted orders');
+  if (api.xddSalesReportOrders(agg['2026-12'], 'RM') !== 1 || api.xddSalesReportOrders(agg['2026-12'], 'RMB') !== 1) {
+    fail('单数 must switch with the selected currency');
+  } else pass('单数 switches with the selected currency');
 
   if (api.xddSalesReportValue(agg['2026-12'], 'revenue', 'RM') !== 100 || api.xddSalesReportValue(agg['2026-12'], 'profit', 'RMB') !== 40) {
     fail('metric and currency switches must not mix RM and RMB');
   } else pass('metric and currency switches keep RM and RMB apart');
+  if (api.xddSalesReportCompact(860000) !== '86万' || api.xddSalesReportCompact(12500) !== '1.3万') {
+    fail('chart labels must use compact amounts: ' + api.xddSalesReportCompact(860000) + ' / ' + api.xddSalesReportCompact(12500));
+  } else pass('chart labels use compact amounts');
 
   if (api.xddSalesReportTrend(12, 10) !== 'up' || api.xddSalesReportTrend(8, 10) !== 'down' || api.xddSalesReportTrend(10, 10) !== 'flat') {
     fail('trend helper must distinguish up, down, and flat');
@@ -1093,34 +1105,50 @@ function checkSalesReportHelpers() {
   else pass('percent change stays empty when the previous month is 0');
 
   const view = api.xddSalesReportBuildView('2026', '2026-02', {
-    '2025-12': {month: '2025-12', orders: 1, revRm: 50, revRmb: 0, profitRm: 10, profitRmb: 0},
-    '2026-01': {month: '2026-01', orders: 2, revRm: 80, revRmb: 0, profitRm: 20, profitRmb: 0},
-    '2026-02': {month: '2026-02', orders: 3, revRm: 60, revRmb: 0, profitRm: 15, profitRmb: 0},
-    '2026-03': {month: '2026-03', orders: 9, revRm: 999, revRmb: 0, profitRm: 1, profitRmb: 0},
-  }, 'revenue', 'RM');
-  if (view.length !== 2 || view[1].inProgress !== true || view[0].delta.amount !== 30 || view[1].delta.dir !== 'down') {
+    '2025-12': {month: '2025-12', ordersRm: 1, ordersRmb: 0, revRm: 50, revRmb: 0, profitRm: 10, profitRmb: 0},
+    '2026-01': {month: '2026-01', ordersRm: 2, ordersRmb: 0, revRm: 80, revRmb: 0, profitRm: 20, profitRmb: 0},
+    '2026-02': {month: '2026-02', ordersRm: 3, ordersRmb: 1, revRm: 60, revRmb: 9, profitRm: 15, profitRmb: 4},
+    '2026-03': {month: '2026-03', ordersRm: 9, ordersRmb: 0, revRm: 999, revRmb: 0, profitRm: 1, profitRmb: 0},
+  }, 'revenue', 'RM', ['2025-12', '2026-01', '2026-02']);
+  if (view.length !== 2 || view[1].inProgress !== true || view[0].delta.amount !== 30 || view[1].delta.dir !== 'down' || view[1].orders !== 3) {
     fail('monthly view must skip future months and compare with the previous month: ' + JSON.stringify(view));
   } else pass('monthly view skips future months and compares with the previous month');
+  const firstView = api.xddSalesReportBuildView('2026', '2026-09', {
+    '2026-07': {month: '2026-07', ordersRm: 4, ordersRmb: 2, revRm: 80, revRmb: 20, profitRm: 20, profitRmb: 5},
+    '2026-09': {month: '2026-09', ordersRm: 3, ordersRmb: 0, revRm: 60, revRmb: 0, profitRm: 15, profitRmb: 0},
+  }, 'revenue', 'RM', ['2026-07', '2026-09']);
+  if (firstView.length !== 3 || firstView[0].ym !== '2026-07' || firstView[0].delta.amount !== null || firstView[1].ym !== '2026-08' || firstView[1].rev !== 0 || firstView[1].orders !== 0) {
+    fail('first data month must show no comparison and a later gap month must stay zero: ' + JSON.stringify(firstView));
+  } else pass('first data month shows no comparison and later gap months stay zero');
   const segs = api.xddSalesReportSegments(view);
   if (segs.length !== 1 || segs[0].color !== '#EF4444') fail('chart segments must color a drop red: ' + JSON.stringify(segs));
   else pass('chart segments color a drop red');
 
-  const needed = api.xddSalesReportNeededMonths('2026', '2026-02');
-  if (needed[0] !== '2025-12' || needed.indexOf('2026-03') !== -1) fail('loader must fetch previous December and skip future months: ' + needed.join(','));
-  else pass('loader fetches previous December and skips future months');
+  const needed = api.xddSalesReportNeededMonths('2026', '2026-09', ['2026-07', '2026-09']);
+  if (needed[0] !== '2026-07' || needed.indexOf('2026-08') === -1 || needed.indexOf('2026-10') !== -1) {
+    fail('loader must start at the first data month and include later gaps: ' + needed.join(','));
+  } else pass('loader starts at the first data month and includes later gaps');
+  const q = api.xddSalesReportRowsQuery('2026-07', '2026-12');
+  if (q.indexOf('deleted_at=is.null') === -1 || q.indexOf('cost_type') === -1 || q.indexOf('price') === -1 || q.indexOf('cost') === -1 || /passport|name/.test(q)) {
+    fail('sales report query must read the homepage money columns without customer identity: ' + q);
+  } else pass('sales report query reads money columns without customer identity');
 
   const openFn = extractNamedFunction(html, 'xddOpenSalesReport');
-  const fetchFn = extractNamedFunction(html, 'xddSalesReportFetchMonth');
+  const loadFn = extractNamedFunction(html, 'xddSalesReportLoadRows');
   const renderFn = extractNamedFunction(html, 'xddRenderSalesReport');
+  const chartFn = extractNamedFunction(html, 'xddSalesReportChartSvg');
   if (!openFn || openFn.indexOf('xddSalesReportCanSee') === -1 || openFn.indexOf('loading: true') === -1 || openFn.indexOf('error: true') === -1) {
     fail('sales report must be admin-only and handle loading and errors');
   } else pass('sales report is admin-only and handles loading and errors');
-  if (!fetchFn || fetchFn.indexOf('fetchDashboardSummary') === -1 || fetchFn.indexOf('_salesReportCache') === -1) {
-    fail('sales report must load homepage RPC months on demand and cache them');
-  } else pass('sales report loads homepage RPC months on demand and caches them');
-  if (!renderFn || renderFn.indexOf('进行中') === -1 || renderFn.indexOf('xddSalesReportChartSvg') === -1) {
-    fail('sales report renderer must draw the wave chart and mark the current month');
-  } else pass('sales report renderer draws the wave chart and marks the current month');
+  if (!loadFn || loadFn.indexOf('sbSelectAllStrict') === -1 || loadFn.indexOf('v_customers') === -1 || loadFn.indexOf('xddSalesReportAggregateRows') === -1 || loadFn.indexOf('_salesReportByMonth') === -1) {
+    fail('sales report must aggregate v_customers on demand and cache the result');
+  } else pass('sales report aggregates v_customers on demand and caches the result');
+  if (!renderFn || renderFn.indexOf('进行中') === -1 || renderFn.indexOf('xddSalesReportChartSvg') === -1 || renderFn.indexOf('sales-report-mrow') === -1) {
+    fail('sales report renderer must draw the wave chart, mark the current month, and use compact mobile rows');
+  } else pass('sales report renderer draws the wave chart and compact mobile rows');
+  if (!chartFn || chartFn.indexOf('xddSalesReportCompact') === -1 || chartFn.indexOf('sales-report-axis') === -1 || chartFn.indexOf('sales-report-amt') === -1) {
+    fail('chart must show compact amount labels and a y-axis');
+  } else pass('chart shows compact amount labels and a y-axis');
   if (html.indexOf('xddOpenDashPendingList') === -1 || html.indexOf('dash-pending-sheet') === -1) {
     fail('pending order list from main must stay in place');
   } else pass('pending order list from main stays in place');

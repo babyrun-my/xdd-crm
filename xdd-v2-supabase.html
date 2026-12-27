@@ -3136,6 +3136,26 @@ function xddValidateNewOrderRequired() {
   if (missing[0] && missing[0].el) try { missing[0].el.focus(); } catch (e) {}
   return false;
 }
+function xddMarginGuardNum(v) {
+  var n = parseFloat(String(v == null ? '' : v).replace(/,/g, '').trim());
+  return isFinite(n) ? n : 0;
+}
+function xddMarginGuardCancelled(status, progress) {
+  return String(status == null ? '' : status).trim() === '已取消'
+    || String(progress == null ? '' : progress).trim() === '已取消';
+}
+// 非阻断确认：卖价为 0 / 负毛利时提醒，用户确认后仍可保存。已取消单跳过。
+function xddConfirmMarginGuardrail(price, cost) {
+  var p = xddMarginGuardNum(price);
+  var c = xddMarginGuardNum(cost);
+  if (c > 0 && p === 0) {
+    return confirm('卖价为 0 但本钱 > 0，疑似漏填卖价，确认继续保存？');
+  }
+  if (c > 0 && p > 0 && p < c) {
+    return confirm('卖价低于本钱，当前为负毛利，确认继续保存？');
+  }
+  return true;
+}
 function xddSetAddSaveButtons(disabled, saving) {
   var saveBtn = document.getElementById('add-save-btn');
   var nextBtn = document.getElementById('add-save-next-btn');
@@ -3176,6 +3196,12 @@ async function saveNewCustomer(andNext) {
 
   if (!name || !passport || !project || !deposit || !price || !agent || !followup || !passTo) {
     alert('请填写所有必填项（除支付方式外）');
+    _savingCustomer = false;
+    xddSetAddSaveButtons(false, false);
+    return;
+  }
+
+  if (!xddConfirmMarginGuardrail(price, costRequired ? costRaw : 0)) {
     _savingCustomer = false;
     xddSetAddSaveButtons(false, false);
     return;
@@ -3510,6 +3536,20 @@ function saveEditModal() {
     _costEl.focus();
     return;
   }
+  var _priceEl = document.getElementById('em-price');
+  var _statusEl = document.getElementById('em-status');
+  var _progressEl = document.getElementById('em-progress');
+  var _guardStatus = (_statusEl && !_statusEl.disabled) ? _statusEl.value : ((tr._xddOrig && tr._xddOrig.status) || '');
+  var _guardProgress = (_progressEl && !_progressEl.disabled) ? _progressEl.value : ((tr._xddOrig && tr._xddOrig.progress) || '');
+  if (!xddMarginGuardCancelled(_guardStatus, _guardProgress)) {
+    var _guardPrice = (_priceEl && !_priceEl.disabled)
+      ? xddReadCustNum(tr, _priceEl.value, 'price')
+      : xddReadCustNum(tr, tr._xddOrig ? tr._xddOrig.price : '', 'price');
+    var _guardCost = (_costEl && !_costEl.disabled)
+      ? xddReadCustNum(tr, _costEl.value, 'cost')
+      : xddReadCustNum(tr, tr._xddOrig ? tr._xddOrig.cost : '', 'cost');
+    if (!xddConfirmMarginGuardrail(_guardPrice, _guardCost)) return;
+  }
   // P0：被角色锁定（disabled）的字段一律不回写，避免 staff / assistant_service 触碰写守卫
   function L(id) { var e = document.getElementById(id); return !!(e && e.disabled); }
   function st(i, v) { if (tds[i]) tds[i].textContent = v; }
@@ -3565,7 +3605,9 @@ function saveEditModal() {
   if (typeof recalcProfit==='function') recalcProfit(tr);
   if (typeof recalcBalance==='function') recalcBalance(tr);
   if (typeof updateValidDays==='function') updateValidDays(tr);
+  window._xddSkipMarginGuardOnce = true;
   if (typeof window.saveFullRowToStorage==='function') window.saveFullRowToStorage(tr);
+  else window._xddSkipMarginGuardOnce = false;
   if (typeof syncDashboard==='function') syncDashboard();
   closeEditModal();
 }
@@ -5151,6 +5193,8 @@ async function loadCustomersFromSupabase() {
 }
 // ── Save row to Supabase ──
 window.saveFullRowToStorage = function(tr) {
+  var _skipMargin = !!window._xddSkipMarginGuardOnce;
+  window._xddSkipMarginGuardOnce = false;
   if (!tr) return;
   var sbId = tr.dataset.sbId || tr.dataset.custId;
   // Only save if it's a real UUID (not temp ID)
@@ -5198,6 +5242,12 @@ window.saveFullRowToStorage = function(tr) {
   var blocked = f.dropped.filter(function(k) { return XDD_SYSTEM_COLS.indexOf(k) === -1; });
   if (blocked.length) xddShowError('当前角色无权修改：' + blocked.join(', ') + '（已忽略，未提交）');
   if (!Object.keys(f.payload).length) return Promise.resolve(true);
+  if (!_skipMargin && (('price' in f.payload) || ('cost' in f.payload))
+      && !xddMarginGuardCancelled(data.status, data.progress)
+      && !xddConfirmMarginGuardrail(data.price, data.cost)) {
+    xddRestoreRowFromOrig(tr);
+    return Promise.resolve(false);
+  }
   // [COCO 决定] 行内保存只在本次修改了「进度」或「状态」、且该行 Pass To 为空时拦截；改备注等其他字段不拦
   // [EMMA r1] assistant_service 豁免：其写入白名单仅 progress/status/note，无法补填 Pass To
   var _ptEmpty = String(cellText(7) || '').trim() === '';

@@ -136,16 +136,25 @@
 <script>
 const DEMO_PW = 'Demo888';
 const SB_URL = 'https://kkxdhkqatalgxbsogyly.supabase.co';
-const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtreGRoa3FhdGFsZ3hic29neWx5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MDQ4NTksImV4cCI6MjA5ODI4MDg1OX0.ewte2esrv1cOFQ5GngSA7dZqJkHCyiCcUXErxKxlClk';
+const SB_KEY = 'sb_publishable_MoCbBYI8PPES7_grSp2PdA_-5jRj2xZ';
 
 let allCards = [];
+
+function escHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function doLogin() {
   var pw = document.getElementById('pw-input').value.trim();
   var err = document.getElementById('login-err');
   if (pw === DEMO_PW) {
     document.getElementById('login-screen').style.display = 'none';
-    document.getElementById('app').style.display = '';
+    document.getElementById('app').style.display = 'block';
     loadServices();
   } else {
     err.textContent = '❌ 密码错误，请重试';
@@ -155,18 +164,24 @@ function doLogin() {
 }
 
 async function loadServices() {
-  var res = await fetch(SB_URL + '/rest/v1/projects?status=eq.已启用&order=sort_order.asc,id.asc', {
-    headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
-  });
-  var data = await res.json();
   var grid = document.getElementById('proj-grid');
-  if (!data || data.length === 0) {
-    grid.innerHTML = '<div style="color:#8BA3C7;padding:20px;">暂无服务项目</div>';
-    return;
+  try {
+    var res = await fetch(SB_URL + '/rest/v1/projects?status=eq.已启用&order=sort_order.asc,id.asc', {
+      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
+    });
+    var data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) {
+      grid.innerHTML = '<div style="color:#8BA3C7;padding:20px;">暂无服务项目</div>';
+      document.getElementById('top-count').textContent = '共 0 项服务';
+      return;
+    }
+    allCards = data;
+    renderCards(data);
+    document.getElementById('top-count').textContent = '共 ' + data.length + ' 项服务';
+  } catch (e) {
+    grid.innerHTML = '<div style="color:#EF4444;padding:20px;">加载失败: ' + escHtml(e.message) + '</div>';
+    document.getElementById('top-count').textContent = '加载失败';
   }
-  allCards = data;
-  renderCards(data);
-  document.getElementById('top-count').textContent = '共 ' + data.length + ' 项服务';
 }
 
 function renderCards(items) {
@@ -181,7 +196,7 @@ function renderCards(items) {
       ? '<span class="cur-badge">' + cur + '</span>' + dispVal.toLocaleString()
       : '<span style="color:#4B6080;font-size:13px;">请询价</span>';
     return '<div class="proj-card">' +
-      '<div class="proj-name">' + p.name + '</div>' +
+      '<div class="proj-name">' + escHtml(p.name) + '</div>' +
       '<div class="' + cls + '">' + costHtml + '</div>' +
       '</div>';
   }).join('');

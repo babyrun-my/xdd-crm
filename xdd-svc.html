@@ -201,9 +201,18 @@
 <script>
 const DEMO_PW = 'DemoDemo';
 const SB_URL = 'https://kkxdhkqatalgxbsogyly.supabase.co';
-const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtreGRoa3FhdGFsZ3hic29neWx5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3MDQ4NTksImV4cCI6MjA5ODI4MDg1OX0.ewte2esrv1cOFQ5GngSA7dZqJkHCyiCcUXErxKxlClk';
+const SB_KEY = 'sb_publishable_MoCbBYI8PPES7_grSp2PdA_-5jRj2xZ';
 
 let allCards = [];
+
+function escHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 // 首页横幅轮播（单张长方形，可点/自动切换）
 // 暂时只保留海报第1页，其余文字滑片先保留在下面的 ARCHIVED_SLIDES 里，之后要恢复直接改回 SLIDES = [...ARCHIVED_SLIDES] 即可
@@ -238,7 +247,7 @@ function renderSlide() {
   if (s.img) {
     slider.classList.add('slide-imgmode');
     slider.style.background = 'transparent';
-    slider.innerHTML = '<div class="slide active"><img class="slide-img" src="' + s.img + '" alt="小叮当服务团队群"></div>';
+    slider.innerHTML = '<div class="slide active"><img class="slide-img" src="' + escHtml(s.img) + '" alt="小叮当服务团队群"></div>';
   } else {
     slider.classList.remove('slide-imgmode');
     slider.style.background = s.bg;
@@ -362,13 +371,14 @@ async function loadServices() {
     var data = await res.json();
     if (!Array.isArray(data) || data.length === 0) {
       grid.innerHTML = '<div style="color:#8BA3C7;padding:20px;">暂无服务项目</div>';
+      document.getElementById('top-count').textContent = '共 0 项服务';
       return;
     }
     allCards = data;
     renderCards(data);
     document.getElementById('top-count').textContent = '共 ' + data.length + ' 项服务';
   } catch(e) {
-    grid.innerHTML = '<div style="color:#EF4444;padding:20px;">加载失败: ' + e.message + '</div>';
+    grid.innerHTML = '<div style="color:#EF4444;padding:20px;">加载失败: ' + escHtml(e.message) + '</div>';
     document.getElementById('top-count').textContent = '加载失败';
   }
 }
@@ -384,16 +394,16 @@ function renderCards(items) {
     if (info && info.length > 1) {
       // 多档价格（比如第二家园）
       priceHtml = '<div class="proj-price-tiers">' + info.map(function(t){
-        return '<div class="tier-row"><span>' + t.n + '</span><b>' + t.c + ' ' + t.p + '</b></div>';
+        return '<div class="tier-row"><span>' + escHtml(t.n) + '</span><b>' + escHtml(t.c) + ' ' + escHtml(t.p) + '</b></div>';
       }).join('') + '</div>';
     } else if (info && info.length === 1) {
       var t = info[0];
       var isFast = /分钟|当天/.test(t.n);
-      priceHtml = '<div class="proj-price-row"><span class="proj-price-num">' + t.c + ' ' + t.p + '</span></div>';
+      priceHtml = '<div class="proj-price-row"><span class="proj-price-num">' + escHtml(t.c) + ' ' + escHtml(t.p) + '</span></div>';
       if (isFast) {
-        badges += '<span class="proj-fast-badge">⚡ ' + t.n + '</span>';
+        badges += '<span class="proj-fast-badge">⚡ ' + escHtml(t.n) + '</span>';
       } else {
-        priceHtml += '<div class="proj-note">' + t.n + '</div>';
+        priceHtml += '<div class="proj-note">' + escHtml(t.n) + '</div>';
       }
     } else {
       priceHtml = '<div class="proj-price-row"><span style="color:#4B6080;font-size:13px;">请询价</span></div>';
@@ -402,7 +412,7 @@ function renderCards(items) {
 
     return '<div class="proj-card">' +
       (badges ? '<div class="proj-badge-row">' + badges + '</div>' : '') +
-      '<div class="proj-name">' + p.name + '</div>' +
+      '<div class="proj-name">' + escHtml(p.name) + '</div>' +
       priceHtml +
       '</div>';
   }).join('');

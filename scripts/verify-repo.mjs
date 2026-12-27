@@ -243,6 +243,9 @@ function checkV2Invariants() {
     'xddConfirmMarginGuardrail',
     "filterByStatus('待付款'",
     'xddEnsureProjSelectValue',
+    'xddSaveInFlight',
+    'xddIsAnomalyOrder',
+    "filterByStatus('异常核查'",
   ];
   for (const token of required) {
     if (!html.includes(token)) fail(rel + ' missing invariant: ' + token);

@@ -246,6 +246,11 @@ function checkV2Invariants() {
     'xddSaveInFlight',
     'xddIsAnomalyOrder',
     "filterByStatus('异常核查'",
+    'rpc_get_contribution_summary',
+    'xddBuildFollowupOptions',
+    'xddContribClampPeriod',
+    'xddLoadContributionDashboard',
+    'xdd-current-user',
   ];
   for (const token of required) {
     if (!html.includes(token)) fail(rel + ' missing invariant: ' + token);
@@ -271,6 +276,115 @@ function checkV2Invariants() {
   else pass(rel + ' ./assets references resolve (' + seen.size + ' unique files)');
 }
 
+function extractContribHelpers(html) {
+  const start = html.indexOf('// ── XDD CONTRIB HELPERS BEGIN ──');
+  const end = html.indexOf('// ── XDD CONTRIB HELPERS END ──');
+  if (start === -1 || end === -1 || end <= start) return null;
+  return html.slice(start, end);
+}
+
+function checkContributionHelpers() {
+  const rel = 'xdd-v2-supabase.html';
+  const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const src = extractContribHelpers(html);
+  if (!src) {
+    fail(rel + ' missing contribution helper block');
+    return;
+  }
+  let api;
+  try {
+    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney};')();
+  } catch (err) {
+    fail('contribution helpers failed to evaluate: ' + err.message);
+    return;
+  }
+
+  if (api.xddContribRoleLabel('opener') !== '主责人' || api.xddContribRoleLabel('payment_follower') !== '收款跟进人') {
+    fail('contribution role labels must be plain Chinese');
+  } else pass('contribution role labels are plain Chinese');
+
+  if (api.xddContribStatusLabel('pending_confirm') !== '待确认' || api.xddContribStatusLabel('inferred') !== '历史推断') {
+    fail('contribution status labels must be plain Chinese');
+  } else pass('contribution status labels are plain Chinese');
+
+  if (api.xddContribErrorMessage({message: 'CONTRIB_COMPLETED_ORDER_LOCKED: locked'}) !== '该订单已完成，主责人记录不可修改。') {
+    fail('completed-order lock error is not mapped');
+  } else pass('completed-order lock error is mapped');
+
+  const month = api.xddContribPeriodRange('month', '2026-12-27');
+  if (month.start !== '2026-12-01' || month.end !== '2026-12-31') fail('month period range is wrong: ' + JSON.stringify(month));
+  else pass('month period defaults to the current month');
+
+  const clamped = api.xddContribClampPeriod(month);
+  if (clamped.beforeLaunch || !clamped.clamped || clamped.start !== '2026-12-27') fail('period start must clamp to launch date');
+  else pass('period start clamps to contribution launch date');
+
+  const lastMonth = api.xddContribClampPeriod(api.xddContribPeriodRange('last_month', '2026-12-27'));
+  if (!lastMonth.beforeLaunch) fail('period entirely before launch must be empty');
+  else pass('pre-launch period is treated as empty');
+
+  const staffRows = [
+    {staff_id: 1, display_name: '员工甲', auth_user_id: 'u-admin', actor_kind: 'human', is_active: true, include_in_ranking: true, staff_code: 'jia'},
+    {staff_id: 2, display_name: '员工乙', auth_user_id: 'u-staff', actor_kind: 'human', is_active: true, include_in_ranking: true, staff_code: 'yi'},
+  ];
+  const adminOpts = api.xddBuildFollowupOptions({isAdmin: true, staffRows, existingValue: '历史跟进人', currentDisplayName: '员工甲', currentUserId: 'u-admin'});
+  if (!adminOpts.some(o => o.value === '员工甲') || !adminOpts.some(o => o.value === '员工乙') || !adminOpts.some(o => o.value === '历史跟进人' && o.historical)) {
+    fail('admin followup options must include directory names and preserve historical values');
+  } else pass('admin followup options preserve historical values');
+
+  const staffOpts = api.xddBuildFollowupOptions({isAdmin: false, staffRows: [staffRows[1]], existingValue: '旧跟进人', currentDisplayName: '员工乙', currentUserId: 'u-staff'});
+  if (staffOpts.some(o => o.value === '员工甲') || !staffOpts.some(o => o.value === '员工乙') || !staffOpts.some(o => o.value === '旧跟进人')) {
+    fail('staff followup options must stay limited to self plus historical value');
+  } else pass('staff followup options stay limited to self plus historical value');
+
+  if (api.xddFollowupDefaultName(staffRows, 'u-staff', 'fallback') !== '员工乙') fail('new order follower should default to current user');
+  else pass('new order follower defaults to current user');
+
+  if (!api.xddContribOpenerLocked('已完成') || api.xddContribOpenerLocked('未完成')) fail('completed-order opener lock helper failed');
+  else pass('completed orders lock opener edits');
+
+  const adminVis = api.xddContribDashboardVisibility(true);
+  const staffVis = api.xddContribDashboardVisibility(false);
+  if (!adminVis.showMoney || staffVis.showMoney || staffVis.showTeam || !api.xddContribCanSeeMoney('admin') || api.xddContribCanSeeMoney('staff')) {
+    fail('role visibility for contribution money/team is wrong');
+  } else pass('staff contribution view hides money and team totals');
+
+  const merged = api.xddContribMergeDirectory([], staffRows, true);
+  if (merged.length !== 2 || merged[0].participation_counts.opener_orders !== 0) fail('ranked staff missing from by_staff must be filled with zeros');
+  else pass('ranked staff missing from summary are filled with zeros');
+
+  const profit = api.xddContribConfirmedProfitFromRows(1, [
+    {customer_id: 'o1', staff_id: 1, contribution_role: 'opener', credit_weight: 1, source: 'auto_trigger', status: 'confirmed'},
+    {customer_id: 'o2', staff_id: 1, contribution_role: 'opener', credit_weight: 1, source: 'historical_inferred', status: 'inferred'},
+  ], {
+    o1: {price: 100, cost: 40, cost_type: 'RM'},
+    o2: {price: 80, cost: 20, cost_type: 'RM'},
+  });
+  if (profit.rm !== 60 || profit.inferredRm !== 60) fail('confirmed-only profit must exclude historical inferred rows: ' + JSON.stringify(profit));
+  else pass('confirmed-only profit excludes historical inferred contribution');
+
+  if (!api.xddContribPendingAgeBad('2026-12-26T00:00:00Z', Date.parse('2026-12-27T12:00:00Z'))) fail('pending rows older than 24h must be flagged');
+  else pass('pending rows older than 24h are flagged');
+
+  if (api.xddContribDistinctOrderCount([{customer_id: 'a'}, {customer_id: 'a'}, {customer_id: 'b'}]) !== 2) fail('pending attention must count distinct orders');
+  else pass('pending attention counts distinct orders');
+
+  if (!api.xddContribReconcileOk({reconcile_order_diff: 0, reconcile_net_profit_diff: 0}) || api.xddContribReconcileOk({reconcile_order_diff: 1, reconcile_net_profit_diff: 0})) {
+    fail('reconciliation status helper failed');
+  } else pass('reconciliation status helper works');
+
+  if (api.xddContribIsPostLaunch('2026-12-27T10:00:00+08:00') || !api.xddContribIsPostLaunch('2026-12-27T18:00:00+08:00')) {
+    fail('launch cutoff must use 2026-12-27 17:47 Asia/Kuala_Lumpur');
+  } else pass('launch cutoff uses 2026-12-27 17:47 Asia/Kuala_Lumpur');
+
+  if (!api.xddContribSummaryIsEmpty({participation: {}}, false) || api.xddContribSummaryIsEmpty({participation: {opener_orders: 1}}, false)) {
+    fail('staff empty-state helper failed');
+  } else pass('staff empty-state helper works');
+
+  if (api.xddContribFmtMoney(12.5) !== '12.50') fail('currency formatting must keep two decimals');
+  else pass('currency formatting keeps two decimals');
+}
+
 function main() {
   const major = Number(process.versions.node.split('.')[0]);
   if (!Number.isFinite(major) || major < 20) {
@@ -283,6 +397,7 @@ function main() {
   checkServerAndBasicAuth();
   checkSecretLeaks();
   checkV2Invariants();
+  checkContributionHelpers();
 
   console.log('');
   console.log(passes.length + ' passed, ' + failures.length + ' failed');

@@ -933,6 +933,7 @@
   .contrib-status-confirmed { background: #F3F4F6; color: #111; }
   .contrib-status-pending_confirm { background: #FEE2E2; color: #B91C1C; }
   .contrib-status-inferred { background: #F3F4F6; color: #6B7280; }
+  .contrib-inferred-tag { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #F3F4F6; color: #6B7280; }
   .contrib-status-superseded { background: #F3F4F6; color: #6B7280; }
   .contrib-self-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .contrib-self-card { background: #fff; border-radius: 12px; padding: 12px; box-shadow: var(--shadow); }
@@ -5887,15 +5888,51 @@ function xddContribEscAttr(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+function xddContribCleanReason(reason) {
+  return String(reason == null ? '' : reason)
+    .replace(/[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB]/g, '')
+    .trim();
+}
 function xddContribReasonOk(reason) {
-  var r = String(reason == null ? '' : reason).trim();
+  var r = xddContribCleanReason(reason);
   return r.length > 0 && r.length <= 200;
 }
 function xddContribFormatNote(prefix, reason) {
   var p = String(prefix || '').trim();
-  var r = String(reason == null ? '' : reason).trim();
+  var r = xddContribCleanReason(reason);
   if (!p || !xddContribReasonOk(r)) return '';
   return (p.slice(-1) === '：' ? p : (p + '：')) + r;
+}
+function xddContribHasFetchedNote(row) {
+  return !!(row && Object.prototype.hasOwnProperty.call(row, 'note'));
+}
+function xddContribHasFetchedSource(row) {
+  return !!(row && Object.prototype.hasOwnProperty.call(row, 'source'));
+}
+function xddContribAppendNote(existing, prefix, reason) {
+  var entry = xddContribFormatNote(prefix, reason);
+  if (!entry) return String(existing == null ? '' : existing);
+  var prev = String(existing == null ? '' : existing);
+  if (!prev) return entry;
+  return prev + '\n' + entry;
+}
+function xddContribPendingQuery() {
+  return '?status=eq.pending_confirm&select=id,customer_id,staff_id,contribution_role,recorded_by_type,recorded_by_staff_id,created_at,source,note&order=created_at.asc';
+}
+function xddContribPendingInferredLabel(row) {
+  return xddContribIsInferredSource(row) ? '历史推断' : '';
+}
+function xddContribConfirmReasonMessage(row, fromPanel) {
+  if (xddContribIsInferredSource(row)) {
+    return '这条记录来自历史推断。确认后将按已确认计入。请填写原因。' + (fromPanel ? '取消则不会保存。' : '');
+  }
+  return fromPanel ? '确认这条待确认贡献前，请填写原因。取消则不会保存。' : '确认这条待确认贡献前，请填写原因。';
+}
+function xddContribConfirmNotePrefix(row) {
+  return xddContribIsInferredSource(row) ? '原为历史推断，确认' : '确认';
+}
+function xddContribReassignNotePrefix(row) {
+  return xddContribIsInferredSource(row) ? '原历史推断，改派' : '改派';
 }
 function xddContribPendingLabel(hasPending, detailsOk) {
   if (!detailsOk) return '可能含待确认';
@@ -5951,6 +5988,7 @@ var xddContribDrill = {rows: [], page: 1, title: ''};
 var xddContribDashGen = 0;
 var xddContribPanelGen = 0;
 var xddContribWriteInFlight = false;
+var xddContribReasonOpen = false;
 
 function xddContribWarn(msg) {
   var el = document.getElementById('xdd-contrib-warn');
@@ -6085,7 +6123,7 @@ async function xddContribFetchAdminScope(start, end) {
     var q = xddContribContribQueryForOrderIds(contribBatches[bi]);
     if (q) contribs = contribs.concat(await sbSelectAllStrict('order_contributions', q) || []);
   }
-  var pending = await sbSelectAllStrict('order_contributions', '?status=eq.pending_confirm&select=id,customer_id,staff_id,contribution_role,recorded_by_type,recorded_by_staff_id,created_at&order=created_at.asc');
+  var pending = await sbSelectAllStrict('order_contributions', xddContribPendingQuery());
   var pendingOrders = {};
   var pendingIds = [];
   (pending || []).forEach(function(r) { if (r && r.customer_id && pendingIds.indexOf(r.customer_id) === -1) pendingIds.push(r.customer_id); });
@@ -6264,13 +6302,17 @@ function xddRenderPendingList(scroll) {
     var rec = r.recorded_by_type === 'ai' ? '系统代录' : '人工登记';
     var locked = r.contribution_role === 'opener' && o.status === '已完成';
     var recorded = xddContribRecordedStaffText(r.staff_id, xddStaffDirectory);
+    var inferredTag = xddContribPendingInferredLabel(r);
     var actions = locked
       ? '<div class="contrib-pending-meta">该订单已完成，主责人记录只读。</div>'
       : ('<div class="contrib-pending-actions"><select id="pending-staff-' + escHtml(String(r.id)) + '"></select>' +
         '<button type="button" onclick="xddConfirmPendingRow(' + Number(r.id) + ')">确认</button></div>');
     return '<div class="contrib-pending-row"><div class="contrib-pending-meta' + (old ? ' is-bad' : '') + '">订单 #' + escHtml(String(o.customer_no || '—')) +
       ' · 跟进人 ' + escHtml(o.followup || '未填') + ' · ' + escHtml(xddContribRoleLabel(r.contribution_role)) +
-      ' · ' + escHtml(recorded) + ' · ' + escHtml(rec) + (old ? ' · 超过24小时' : '') + '</div>' + actions + '</div>';
+      ' · ' + escHtml(recorded) + ' · ' + escHtml(rec) + (inferredTag ? ' · <span class="contrib-inferred-tag">' + escHtml(inferredTag) + '</span>' : '') +
+      (old ? ' · 超过24小时' : '') + '</div>' +
+      (r.note ? ('<div class="contrib-oc-note">' + escHtml(r.note) + '</div>') : '') +
+      actions + '</div>';
   }).join('') || '<div class="contrib-pending-meta">暂无待确认记录。</div>';
   rows.forEach(function(r) {
     var o = ordersById[r.customer_id] || {};
@@ -6287,6 +6329,8 @@ function xddContribAskReason(message) {
     var ok = document.getElementById('xdd-contrib-reason-ok');
     var cancel = document.getElementById('xdd-contrib-reason-cancel');
     if (!wrap || !input || !ok || !cancel) { resolve(null); return; }
+    if (xddContribReasonOpen) { resolve(null); return; }
+    xddContribReasonOpen = true;
     if (text) text.textContent = message || '请填写原因后再继续。';
     input.value = '';
     if (err) err.textContent = '';
@@ -6297,10 +6341,11 @@ function xddContribAskReason(message) {
       wrap.hidden = true;
       ok.onclick = null;
       cancel.onclick = null;
+      xddContribReasonOpen = false;
       resolve(val);
     }
     ok.onclick = function() {
-      var reason = String(input.value || '').trim();
+      var reason = xddContribCleanReason(input.value);
       if (!xddContribReasonOk(reason)) {
         if (err) err.textContent = reason ? '原因不能超过 200 字。' : '请填写原因。';
         return;
@@ -6311,21 +6356,42 @@ function xddContribAskReason(message) {
     try { input.focus(); } catch (e) {}
   });
 }
+function xddContribFindCachedRow(id) {
+  var pending = (xddContribCache && xddContribCache.pending) || [];
+  for (var i = 0; i < pending.length; i++) if (pending[i] && String(pending[i].id) === String(id)) return pending[i];
+  var contribs = (xddContribCache && xddContribCache.contribs) || [];
+  for (var j = 0; j < contribs.length; j++) if (contribs[j] && String(contribs[j].id) === String(id)) return contribs[j];
+  var panel = document.getElementById('em-contrib-panel');
+  var rows = (panel && panel._xddRows) || [];
+  for (var k = 0; k < rows.length; k++) if (rows[k] && String(rows[k].id) === String(id)) return rows[k];
+  return null;
+}
+async function xddContribEnsureRowForWrite(id, row) {
+  row = row || xddContribFindCachedRow(id);
+  if (xddContribHasFetchedNote(row) && xddContribHasFetchedSource(row)) return row;
+  var fetched = await sbSelectStrict('order_contributions', '?id=eq.' + encodeURIComponent(id) + '&select=id,source,status,note');
+  var got = (fetched && fetched[0]) || {};
+  return Object.assign({}, row || {}, got);
+}
 async function xddConfirmPendingRow(id) {
   var sel = document.getElementById('pending-staff-' + id);
   var staffId = sel && sel.value ? Number(sel.value) : null;
   if (!staffId) { xddContribWarn('请选择要确认的员工。'); return; }
-  if (xddContribWriteInFlight) return;
-  var reason = await xddContribAskReason('确认这条待确认贡献前，请填写原因。');
+  if (xddContribWriteInFlight || xddContribReasonOpen) return;
+  var row;
+  try { row = await xddContribEnsureRowForWrite(id); }
+  catch (e) { xddContribWarn(xddContribErrorMessage(e)); return; }
+  var reason = await xddContribAskReason(xddContribConfirmReasonMessage(row, false));
   if (!reason) return;
   xddContribWriteInFlight = true;
   try {
+    row = await xddContribEnsureRowForWrite(id, row);
     await xddContribPatch(id, {
       staff_id: staffId, status: 'confirmed', source: 'manual',
       actual_executor_staff_id: staffId,
       confirmed_by: xddSession && xddSession.user && xddSession.user.id,
       confirmed_at: new Date().toISOString(),
-      note: xddContribFormatNote('确认', reason)
+      note: xddContribAppendNote(row.note, xddContribConfirmNotePrefix(row), reason)
     });
     await xddLoadContributionDashboard();
     xddRenderPendingList(true);
@@ -6582,9 +6648,11 @@ async function xddRenderOrderContribPanel(tr) {
       var when = xddContribFmtKlTime(r.created_at);
       var remove = ((r.contribution_role === 'executor' || r.contribution_role === 'assistant') && r.status !== 'superseded')
         ? (' <button type="button" onclick="xddRemoveOrderParticipant(' + Number(r.id) + ')">移除</button>') : '';
+      var inferredTag = (r.status === 'pending_confirm') ? xddContribPendingInferredLabel(r) : '';
       return '<div class="contrib-oc-row">' + escHtml(xddContribRoleLabel(r.contribution_role)) + ' · ' + escHtml(staff) +
         ' · 登记人 ' + escHtml(rec) + ai +
         ' · <span class="contrib-status contrib-status-' + escHtml(r.status || '') + '">' + escHtml(xddContribStatusLabel(r.status)) + '</span>' +
+        (inferredTag ? ' · <span class="contrib-inferred-tag">' + escHtml(inferredTag) + '</span>' : '') +
         (when ? ' · ' + escHtml(when) : '') +
         (r.contribution_role === 'opener' && r.client_origin ? ' · ' + escHtml(xddContribOriginLabel(r.client_origin)) : '') +
         remove +
@@ -6600,9 +6668,13 @@ async function xddRenderOrderContribPanel(tr) {
     }
     (rows || []).forEach(function(r) {
       if (r.status === 'pending_confirm' && !(locked && r.contribution_role === 'opener')) {
-        html += '<div class="contrib-action-line"><span>待确认 · ' + escHtml(xddContribRoleLabel(r.contribution_role)) + ' · ' + escHtml(xddContribRecordedStaffText(r.staff_id, xddStaffDirectory)) + '</span><select id="em-oc-confirm-' + Number(r.id) + '"></select><button type="button" onclick="xddConfirmOrderPending(' + Number(r.id) + ')">确认</button></div>';
+        html += '<div class="contrib-action-line"><span>待确认 · ' + escHtml(xddContribRoleLabel(r.contribution_role)) + ' · ' + escHtml(xddContribRecordedStaffText(r.staff_id, xddStaffDirectory)) +
+          (xddContribPendingInferredLabel(r) ? ' · <span class="contrib-inferred-tag">' + escHtml(xddContribPendingInferredLabel(r)) + '</span>' : '') +
+          '</span><select id="em-oc-confirm-' + Number(r.id) + '"></select><button type="button" onclick="xddConfirmOrderPending(' + Number(r.id) + ')">确认</button></div>';
       } else if (r.status === 'pending_confirm' && locked && r.contribution_role === 'opener') {
-        html += '<div class="contrib-action-line"><span>待确认主责人已锁定，订单已完成。 · ' + escHtml(xddContribRecordedStaffText(r.staff_id, xddStaffDirectory)) + '</span></div>';
+        html += '<div class="contrib-action-line"><span>待确认主责人已锁定，订单已完成。 · ' + escHtml(xddContribRecordedStaffText(r.staff_id, xddStaffDirectory)) +
+          (xddContribPendingInferredLabel(r) ? ' · <span class="contrib-inferred-tag">' + escHtml(xddContribPendingInferredLabel(r)) + '</span>' : '') +
+          '</span></div>';
       }
     });
     actEl.innerHTML = html;
@@ -6641,27 +6713,32 @@ async function xddAddOrderParticipant() {
   finally { xddContribWriteInFlight = false; xddContribSetPanelBusy(false); }
 }
 async function xddRemoveOrderParticipant(id) {
-  if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight) return;
+  if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight || xddContribReasonOpen) return;
   var panel = document.getElementById('em-contrib-panel');
   var orderId = xddContribPanelOrderId();
   var row = ((panel && panel._xddRows) || []).filter(function(r) { return String(r.id) === String(id); })[0];
+  try { row = await xddContribEnsureRowForWrite(id, row); }
+  catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); return; }
   var reason = await xddContribAskReason('移除参与人前，请填写原因。取消则不会保存。');
   if (!reason) return;
   if (!xddContribPanelMatchesCurrent() || xddContribPanelOrderId() !== orderId || xddContribWriteInFlight) return;
   xddContribWriteInFlight = true; xddContribSetPanelBusy(true);
   try {
-    await xddContribPatch(id, xddContribSupersedePatch(row, xddContribFormatNote('移除', reason)));
+    row = await xddContribEnsureRowForWrite(id, row);
+    await xddContribPatch(id, xddContribSupersedePatch(row, xddContribAppendNote(row.note, '移除', reason)));
     await xddRenderOrderContribPanel(_editModalTr);
   } catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); }
   finally { xddContribWriteInFlight = false; xddContribSetPanelBusy(false); }
 }
 async function xddReassignOpener() {
-  if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight) return;
+  if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight || xddContribReasonOpen) return;
   var panel = document.getElementById('em-contrib-panel');
   var orderId = xddContribPanelOrderId();
   var staffId = Number((document.getElementById('em-oc-opener-staff') || {}).value || 0);
   if (!panel || !panel._xddOpenerId || !staffId) { xddContribPanelMsg('请选择主责人。', true); return; }
   var opener = ((panel._xddRows) || []).filter(function(r) { return String(r.id) === String(panel._xddOpenerId); })[0];
+  try { opener = await xddContribEnsureRowForWrite(panel._xddOpenerId, opener); }
+  catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); return; }
   var inferred = xddContribIsInferredSource(opener);
   var msg = inferred
     ? '改派后，这条历史推断记录会变成已确认，并计入主数字。请填写原因。'
@@ -6671,10 +6748,12 @@ async function xddReassignOpener() {
   if (!xddContribPanelMatchesCurrent() || xddContribPanelOrderId() !== orderId || xddContribWriteInFlight) return;
   xddContribWriteInFlight = true; xddContribSetPanelBusy(true);
   try {
+    opener = await xddContribEnsureRowForWrite(panel._xddOpenerId, opener);
+    var nextNote = xddContribAppendNote(opener && opener.note, xddContribReassignNotePrefix(opener), reason);
     await xddContribPatch(panel._xddOpenerId, {
       staff_id: staffId, actual_executor_staff_id: staffId, source: 'manual', status: 'confirmed',
       confirmed_by: xddSession && xddSession.user && xddSession.user.id, confirmed_at: new Date().toISOString(),
-      note: xddContribFormatNote(inferred ? '原历史推断，改派' : '改派', reason)
+      note: nextNote
     });
     await xddRenderOrderContribPanel(_editModalTr);
   } catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); }
@@ -6694,19 +6773,24 @@ async function xddSetOpenerOrigin() {
   finally { xddContribWriteInFlight = false; xddContribSetPanelBusy(false); }
 }
 async function xddConfirmOrderPending(id) {
-  if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight) return;
+  if (!xddContribPanelMatchesCurrent() || xddContribWriteInFlight || xddContribReasonOpen) return;
   var orderId = xddContribPanelOrderId();
   var staffId = Number((document.getElementById('em-oc-confirm-' + id) || {}).value || 0);
   if (!staffId) { xddContribPanelMsg('请选择要确认的员工。', true); return; }
-  var reason = await xddContribAskReason('确认这条待确认贡献前，请填写原因。取消则不会保存。');
+  var panel = document.getElementById('em-contrib-panel');
+  var row = ((panel && panel._xddRows) || []).filter(function(r) { return String(r.id) === String(id); })[0];
+  try { row = await xddContribEnsureRowForWrite(id, row); }
+  catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); return; }
+  var reason = await xddContribAskReason(xddContribConfirmReasonMessage(row, true));
   if (!reason) return;
   if (!xddContribPanelMatchesCurrent() || xddContribPanelOrderId() !== orderId || xddContribWriteInFlight) return;
   xddContribWriteInFlight = true; xddContribSetPanelBusy(true);
   try {
+    row = await xddContribEnsureRowForWrite(id, row);
     await xddContribPatch(id, {
       staff_id: staffId, status: 'confirmed', source: 'manual', actual_executor_staff_id: staffId,
       confirmed_by: xddSession && xddSession.user && xddSession.user.id, confirmed_at: new Date().toISOString(),
-      note: xddContribFormatNote('确认', reason)
+      note: xddContribAppendNote(row.note, xddContribConfirmNotePrefix(row), reason)
     });
     await xddRenderOrderContribPanel(_editModalTr);
   } catch (e) { xddContribPanelMsg(xddContribErrorMessage(e), true); }

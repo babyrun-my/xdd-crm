@@ -293,7 +293,7 @@ function checkContributionHelpers() {
   }
   let api;
   try {
-    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount};')();
+    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches};')();
   } catch (err) {
     fail('contribution helpers failed to evaluate: ' + err.message);
     return;
@@ -421,6 +421,12 @@ function checkContributionHelpers() {
   const cq = api.xddContribContribQueryForOrderIds(['id-1', 'id-2']);
   if (cq.indexOf('customer_id=in.') === -1 || cq.indexOf('id-1') === -1) fail('contribution fetch must be scoped to period order ids');
   else pass('contribution fetch is scoped to period order ids');
+
+  const ids250 = Array.from({length: 250}, (_, i) => 'id-' + (i + 1));
+  const batches = api.xddContribIdBatches(ids250, 100);
+  if (batches.length !== 3 || batches[0].length !== 100 || batches[1].length !== 100 || batches[2].length !== 50) {
+    fail('250 ids must split into 3 batches of at most 100: ' + JSON.stringify(batches.map(b => b.length)));
+  } else pass('250 order ids split into 3 batches of at most 100');
 }
 
 function main() {

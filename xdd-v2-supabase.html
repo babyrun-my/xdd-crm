@@ -783,8 +783,8 @@
   .contrib-periods button.active { background: #fff; color: #111; border-color: #fff; }
   .contrib-note { color: rgba(255,255,255,0.7); font-size: 12px; margin: -4px 0 12px; line-height: 1.45; }
   .contrib-profit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-  .contrib-profit-tile { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
-  .contrib-profit-cur { font-size: 12px; font-weight: 800; color: #64748B; }
+  .contrib-profit-tile { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); text-align: left; }
+  .contrib-profit-cur { font-size: 12px; font-weight: 800; color: #64748B; text-align: left; }
   .contrib-profit-num {
     margin-top: 4px; font-size: 26px; font-weight: 800; color: #111;
     font-variant-numeric: tabular-nums; text-align: right; letter-spacing: -0.02em;
@@ -5217,10 +5217,22 @@ function xddContribOrdersQuery(start, end) {
   q += ')&select=id,customer_no,followup,submit_date,created_at,cost_type,price,cost,status,deleted_at&order=customer_no.asc';
   return q;
 }
+function xddContribIdBatches(ids, size) {
+  ids = (ids || []).filter(Boolean);
+  size = Number(size) > 0 ? Number(size) : 100;
+  var out = [];
+  for (var i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
+  return out;
+}
 function xddContribContribQueryForOrderIds(ids) {
   ids = (ids || []).filter(Boolean);
   if (!ids.length) return '';
   return '?status=neq.superseded&customer_id=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=id,customer_id,staff_id,contribution_role,credit_weight,source,status,recorded_by_type,recorded_by_staff_id,created_at,client_origin,actual_executor_staff_id&order=id.asc';
+}
+function xddContribPendingOrdersQuery(ids) {
+  ids = (ids || []).filter(Boolean);
+  if (!ids.length) return '';
+  return '?id=in.(' + ids.map(encodeURIComponent).join(',') + ')&select=id,customer_no,followup,status,deleted_at';
 }
 function xddContribShouldPatchLifecycle(opts) {
   opts = opts || {};
@@ -5382,14 +5394,20 @@ async function xddContribFetchAdminScope(start, end) {
   });
   var ids = orders.map(function(o) { return o.id; });
   var contribs = [];
-  var q = xddContribContribQueryForOrderIds(ids);
-  if (q) contribs = await sbSelectAllStrict('order_contributions', q);
+  var contribBatches = xddContribIdBatches(ids, 100);
+  for (var bi = 0; bi < contribBatches.length; bi++) {
+    var q = xddContribContribQueryForOrderIds(contribBatches[bi]);
+    if (q) contribs = contribs.concat(await sbSelectAllStrict('order_contributions', q) || []);
+  }
   var pending = await sbSelectAllStrict('order_contributions', '?status=eq.pending_confirm&select=id,customer_id,staff_id,contribution_role,recorded_by_type,recorded_by_staff_id,created_at&order=created_at.asc');
   var pendingOrders = {};
   var pendingIds = [];
   (pending || []).forEach(function(r) { if (r && r.customer_id && pendingIds.indexOf(r.customer_id) === -1) pendingIds.push(r.customer_id); });
-  if (pendingIds.length) {
-    var prow = await sbSelectAllStrict('v_customers', '?id=in.(' + pendingIds.map(encodeURIComponent).join(',') + ')&select=id,customer_no,followup,status,deleted_at');
+  var pendingBatches = xddContribIdBatches(pendingIds, 100);
+  for (var pi = 0; pi < pendingBatches.length; pi++) {
+    var pq = xddContribPendingOrdersQuery(pendingBatches[pi]);
+    if (!pq) continue;
+    var prow = await sbSelectAllStrict('v_customers', pq);
     (prow || []).forEach(function(o) { if (o && o.id) pendingOrders[o.id] = o; });
   }
   pending = (pending || []).filter(function(r) {

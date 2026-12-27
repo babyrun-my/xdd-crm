@@ -532,25 +532,58 @@ function checkGapHelpers(api) {
   if (followHits.length !== 1 || followHits[0].id !== 'g2') fail('follower filter mismatch');
   else pass('xddFilterGapRows filters by follower');
 
-  const nameCell = {
-    textContent: 'Sample A卖价为0缺Pass To',
-    querySelector: function(sel) {
-      if (sel === '.xdd-cust-name') return { textContent: 'Sample A' };
-      if (sel === '.xdd-anomaly-reasons') return {};
-      return null;
-    },
-  };
-  if (api.xddCustCellValue(nameCell) !== 'Sample A') {
+  function fakeCell(text, labels) {
+    var labelNodes = (labels || []).map(function(label) { return { text: label }; });
+    return {
+      cloneNode: function() { return fakeCell(text, labelNodes.map(function(n) { return n.text; })); },
+      querySelectorAll: function(sel) {
+        if (sel !== '.xdd-anomaly-reasons') return [];
+        return labelNodes.map(function(node) {
+          return {
+            parentNode: {
+              removeChild: function() {
+                labelNodes = labelNodes.filter(function(n) { return n !== node; });
+              },
+            },
+          };
+        });
+      },
+      get textContent() {
+        return text + labelNodes.map(function(n) { return n.text; }).join('');
+      },
+    };
+  }
+  if (api.xddCustCellValue(fakeCell('Sample A', ['卖价为0', '缺Pass To'])) !== 'Sample A') {
     fail('xddCustCellValue must ignore anomaly labels and return only the customer name');
   } else {
     pass('xddCustCellValue ignores anomaly labels in the name cell');
   }
-  const html = readUtf8('xdd-v2-supabase.html');
-  if (html.includes("escHtml(d.name||'') + anomalyHtml")) {
-    fail('anomaly labels must not be concatenated into the customer name cell');
+  if (api.xddCustCellValue(fakeCell('NEW', [])) !== 'NEW') {
+    fail('xddCustCellValue must keep text that sits outside any wrapper span');
   } else {
-    pass('anomaly labels are not concatenated into the customer name cell');
+    pass('xddCustCellValue keeps text outside a wrapper');
   }
+  const html = readUtf8('xdd-v2-supabase.html');
+  if (html.includes("escHtml(d.name||'') + anomalyHtml") || html.includes('xdd-cust-name')) {
+    fail('name cell must stay plain text without a wrapper span or anomaly labels');
+  } else {
+    pass('name cell stays plain text without a wrapper span');
+  }
+  if (html.includes('_gapBadgeDirty')) fail('_gapBadgeDirty should be removed');
+  else pass('_gapBadgeDirty removed');
+  if (!html.includes('submit_date=gte.') || !html.includes('xddWithTimeout')) {
+    fail('duplicate check must use a fresh 7-day read with a timeout');
+  } else {
+    pass('duplicate check uses a fresh 7-day read with a timeout');
+  }
+
+  const justCreated = {
+    id: 'new1', customer_no: 6001, name: 'Sample New', passport: 'N111222',
+    project: '东马半年', submit_date: api.xddTodayMYT(), status: '未完成', progress: '待递交',
+  };
+  const justHit = api.xddFindDuplicateOrder({name: 'Sample New', passport: 'N111222', project: '东马半年'}, [justCreated]);
+  if (!justHit || justHit.customer_no !== 6001) fail('just-created order must be found by duplicate check');
+  else pass('duplicate check finds a just-created order');
 
   api._isAdmin = false;
   api._canSeeCost = false;

@@ -1874,11 +1874,7 @@ function xddPageAllowed(id) {
 }
 function xddCustCellValue(cell) {
   if (!cell) return '';
-  var nameEl = cell.querySelector ? cell.querySelector('.xdd-cust-name') : null;
-  if (nameEl) return String(nameEl.textContent || '').trim();
-  var noEl = cell.querySelector ? cell.querySelector('.xdd-cust-no') : null;
-  if (noEl) return String(noEl.textContent || '').trim();
-  if (cell.querySelector && cell.querySelector('.xdd-anomaly-reasons') && cell.cloneNode) {
+  if (cell.cloneNode && cell.querySelectorAll) {
     var clone = cell.cloneNode(true);
     Array.prototype.forEach.call(clone.querySelectorAll('.xdd-anomaly-reasons'), function(el) {
       if (el.parentNode) el.parentNode.removeChild(el);
@@ -3381,7 +3377,7 @@ async function saveNewCustomer(andNext) {
   const tr = document.createElement('tr');
   tr.innerHTML = `
     <td style="text-align:center;font-weight:600;color:var(--accent);font-size:13px;"><span class="xdd-cust-no">${rowCount}</span></td>
-    <td><span class="xdd-cust-name">${escHtml(name)}</span></td>
+    <td>${escHtml(name)}</td>
     <td>${escHtml(passport)}</td>
     <td>${escHtml(followup)}</td>
     <td><select class="proj-sel" onchange="syncCostFromProject(this)"><option value="">-- 请选择 --</option>${projOpts}</select></td>
@@ -3670,12 +3666,7 @@ async function saveEditModal() {
   }
   // P0：被角色锁定（disabled）的字段一律不回写，避免 staff / assistant_service 触碰写守卫
   function L(id) { var e = document.getElementById(id); return !!(e && e.disabled); }
-  function st(i, v) {
-    if (!tds[i]) return;
-    var nameEl = i === 1 ? tds[i].querySelector('.xdd-cust-name') : null;
-    if (nameEl) nameEl.textContent = v;
-    else tds[i].textContent = v;
-  }
+  function st(i, v) { if (tds[i]) tds[i].textContent = v; }
   function setSel(i, v) { var s=tds[i]?tds[i].querySelector('select'):null; if(!s) return; if (i === 4) xddEnsureProjSelectValue(s, v, '（原项目）'); else s.value=v; }
   if (!L('em-name')) st(1, document.getElementById('em-name').value.trim());
   if (!L('em-passport')) st(2, document.getElementById('em-passport').value.trim());
@@ -3738,8 +3729,6 @@ async function saveEditModal() {
     if (typeof xddCustIdxCacheClear === 'function') xddCustIdxCacheClear();
     _gapRowsCache = [];
     xddLoadGapPage({bypassCache: true});
-  } else {
-    _gapBadgeDirty = true;
   }
   } finally {
     xddSetSaveInFlight(false);
@@ -4092,11 +4081,30 @@ function xddAlreadyLoadedOrderRows() {
   }
   return out;
 }
+function xddDupSubmitDateCutoff() {
+  var today = (typeof xddTodayMYT === 'function') ? xddTodayMYT() : '';
+  var start = today ? Date.parse(today + 'T00:00:00+08:00') : NaN;
+  if (!isFinite(start)) return today;
+  return xddTodayMYT(new Date(start - 7 * 86400000));
+}
+function xddWithTimeout(promise, ms) {
+  return new Promise(function(resolve, reject) {
+    var timer = setTimeout(function() { reject(new Error('timeout')); }, ms);
+    Promise.resolve(promise).then(function(v) { clearTimeout(timer); resolve(v); }, function(e) { clearTimeout(timer); reject(e); });
+  });
+}
 async function xddLoadDuplicateCheckRows() {
-  if (_gapRowsCache && _gapRowsCache.length) return _gapRowsCache;
-  var base = ['deleted_at=is.null', 'order=customer_no.desc,id.desc'];
-  var rows = await xddCustIdxGet(base, {});
-  return Array.isArray(rows) ? rows : [];
+  try {
+    var cutoff = xddDupSubmitDateCutoff();
+    var query = '?select=id,customer_no,name,passport,project,submit_date,status,progress,deleted_at'
+      + '&deleted_at=is.null'
+      + '&submit_date=gte.' + encodeURIComponent(cutoff)
+      + '&order=customer_no.desc';
+    var rows = await xddWithTimeout(sbSelectStrict('v_customers', query), 2500);
+    return Array.isArray(rows) ? rows : [];
+  } catch (e) {
+    return (typeof xddAlreadyLoadedOrderRows === 'function') ? xddAlreadyLoadedOrderRows() : [];
+  }
 }
 function xddBlank(v) {
   return v === null || v === undefined || String(v).trim() === '';
@@ -4143,7 +4151,6 @@ var _gapMonth = '';
 var _gapType = '';
 var _gapRowsCache = [];
 var _gapShownLimit = 100;
-var _gapBadgeDirty = false;
 function xddGapMonthNow() {
   return (typeof xddTodayMYT === 'function' ? xddTodayMYT() : '').slice(0, 7);
 }
@@ -4198,7 +4205,6 @@ async function xddRefreshGapBadge() {
     var rows = _gapRowsCache.length ? _gapRowsCache : await xddLoadGapIndex(false);
     var n = xddFilterGapRows(rows, {scope: 'month', month: xddGapMonthNow(), actionableOnly: true}).length;
     xddSetGapBadge(n);
-    _gapBadgeDirty = false;
   } catch (e) {}
 }
 function xddSetGapScope(scope, btn) {
@@ -5589,7 +5595,7 @@ function buildAndInsertCustRow(d, tbody) {
   if (isUrgent) tr.classList.add('emg-row');
   tr.innerHTML =
     '<td style="text-align:center;font-weight:600;color:var(--accent);font-size:13px;"><span class="xdd-cust-no">' + rowCount + '</span>' + anomalyHtml + '</td>' +
-    '<td><span class="xdd-cust-name">' + escHtml(d.name||'') + '</span></td>' +
+    '<td>' + escHtml(d.name||'') + '</td>' +
     '<td>' + escHtml(d.passport||'') + '</td>' +
     '<td>' + escHtml(d.followup||'') + '</td>' +
     '<td><select class="proj-sel" onchange="syncCostFromProject(this)"><option value="">-- 请选择 --</option>' + projOpts + '</select></td>' +
@@ -5773,13 +5779,7 @@ function xddRestoreRowFromOrig(tr) {
   var o = tr && tr._xddOrig;
   if (!o) return;
   var tds = tr.querySelectorAll('td');
-  function txt(i, v) {
-    if (!tds[i]) return;
-    var text = (v === null || v === undefined) ? '' : String(v);
-    var nameEl = i === 1 ? tds[i].querySelector('.xdd-cust-name') : null;
-    if (nameEl) nameEl.textContent = text;
-    else tds[i].textContent = text;
-  }
+  function txt(i, v) { if (tds[i]) tds[i].textContent = (v === null || v === undefined) ? '' : String(v); }
   function num(v) { return (v === null || v === undefined || v === '') ? '' : String(v); }
   txt(1, o.name); txt(2, o.passport); txt(3, o.followup);
   var projSel = tr.querySelector('.proj-sel');

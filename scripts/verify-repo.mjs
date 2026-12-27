@@ -251,6 +251,10 @@ function checkV2Invariants() {
     'xddFindDuplicateOrder',
     '该项目已停止服务，无法下单。',
     '发现近7天相同客户相同项目的订单 #',
+    'xddOrderGaps',
+    'xddFilterGapRows',
+    'page-gaps',
+    '待补资料',
   ];
   for (const token of required) {
     if (!html.includes(token)) fail(rel + ' missing invariant: ' + token);
@@ -306,6 +310,11 @@ function loadV2Helpers() {
     'xddNormOrderIdent',
     'xddOrderCreatedMs',
     'xddFindDuplicateOrder',
+    'xddBlank',
+    'xddOrderGaps',
+    'xddIsGapOrder',
+    'xddGapMonthNow',
+    'xddFilterGapRows',
   ];
   const parts = [];
   for (const name of names) {
@@ -316,10 +325,14 @@ function loadV2Helpers() {
     }
     parts.push(fn);
   }
-  const sandbox = { _canSeeCost: true };
+  const sandbox = { _canSeeCost: true, _canSeePrice: true, _canSeePassTo: true };
   const xddCanSeeCost = function() { return !!sandbox._canSeeCost; };
+  const xddCanSeePrice = function() { return !!sandbox._canSeePrice; };
+  const xddCanSeePassTo = function() { return !!sandbox._canSeePassTo; };
   const fn = new Function(
     'xddCanSeeCost',
+    'xddCanSeePrice',
+    'xddCanSeePassTo',
     parts.join('\n') +
       '\nreturn {' +
       '\n  xddTodayMYT: xddTodayMYT,' +
@@ -327,10 +340,14 @@ function loadV2Helpers() {
       '\n  xddAnomalyReasons: xddAnomalyReasons,' +
       '\n  xddIsAnomalyOrder: xddIsAnomalyOrder,' +
       '\n  xddFindDuplicateOrder: xddFindDuplicateOrder,' +
-      '\n  xddIsCancelledOrder: xddIsCancelledOrder' +
+      '\n  xddIsCancelledOrder: xddIsCancelledOrder,' +
+      '\n  xddOrderGaps: xddOrderGaps,' +
+      '\n  xddIsGapOrder: xddIsGapOrder,' +
+      '\n  xddFilterGapRows: xddFilterGapRows,' +
+      '\n  xddGapMonthNow: xddGapMonthNow' +
       '\n};'
   );
-  return Object.assign(sandbox, fn(xddCanSeeCost));
+  return Object.assign(sandbox, fn(xddCanSeeCost, xddCanSeePrice, xddCanSeePassTo));
 }
 
 function checkWave11aHelpers() {
@@ -434,6 +451,75 @@ function checkWave11aHelpers() {
   const nameMiss = api.xddFindDuplicateOrder({name: 'tan ah kow', passport: '', project: '东马半年'}, rows);
   if (nameMiss) fail('xddFindDuplicateOrder name match should be exact after normalize, not case-folded');
   else pass('xddFindDuplicateOrder name match stays exact');
+
+  checkGapHelpers(api);
+}
+
+function checkGapHelpers(api) {
+  api._canSeeCost = true;
+  api._canSeePrice = true;
+  api._canSeePassTo = true;
+  const complete = {
+    name: 'Sample A', passport: 'P0001', followup: 'F1', project: '东马半年', agent: '直客',
+    pass_to: 'A', price: 100, cost: 0, status: '已完成', progress: '已完成', submit_date: api.xddTodayMYT(),
+  };
+  if (api.xddOrderGaps(complete).length !== 0) fail('complete order with cost 0 should have no gaps: ' + JSON.stringify(api.xddOrderGaps(complete)));
+  else pass('xddOrderGaps allows explicit cost 0');
+
+  const missing = {
+    name: '', passport: '', followup: '', project: '', agent: '',
+    pass_to: '待静香报', price: 0, cost: null, status: '未完成', progress: '待递交', submit_date: api.xddTodayMYT(),
+  };
+  const gaps = api.xddOrderGaps(missing);
+  for (const label of ['缺姓名', '缺护照号', '缺跟进人', '缺项目', '缺代理', '待静香报', '卖价为0', '缺本钱']) {
+    if (gaps.indexOf(label) === -1) fail('xddOrderGaps missing label ' + label + ': ' + JSON.stringify(gaps));
+    else pass('xddOrderGaps labels ' + label);
+  }
+  if (gaps.indexOf('负毛利') !== -1) fail('xddOrderGaps should not include 负毛利');
+  else pass('xddOrderGaps does not treat negative margin as a missing-data gap');
+
+  const anomalyPass = {price: 100, cost: 50, pass_to: '', status: '未完成', progress: '待递交', name: 'A', passport: 'P', followup: 'F', project: '东马半年', agent: '直客'};
+  if (api.xddAnomalyReasons(anomalyPass).indexOf('缺Pass To') === -1 || api.xddOrderGaps(anomalyPass).indexOf('缺Pass To') === -1) {
+    fail('Pass To gap must stay consistent with xddAnomalyReasons');
+  } else {
+    pass('Pass To gap reuses anomaly logic');
+  }
+
+  const cancelledGap = Object.assign({}, missing, {status: '已取消', progress: '已取消'});
+  if (api.xddOrderGaps(cancelledGap).length !== 0) fail('cancelled orders must be excluded from gaps');
+  else pass('xddOrderGaps excludes cancelled orders');
+  const deletedGap = Object.assign({}, missing, {deleted_at: '2026-01-01'});
+  if (api.xddOrderGaps(deletedGap).length !== 0) fail('soft-deleted orders must be excluded from gaps');
+  else pass('xddOrderGaps excludes soft-deleted orders');
+
+  api._canSeeCost = false;
+  const staffGaps = api.xddOrderGaps(missing);
+  if (staffGaps.indexOf('缺本钱') !== -1) fail('cost gaps must stay hidden when cost is not visible');
+  else pass('cost gaps hidden without cost visibility');
+  if (staffGaps.indexOf('卖价为0') === -1) fail('zero selling price should still show for roles that can see price');
+  else pass('zero selling price visible when price is visible');
+  api._canSeePassTo = false;
+  const noPass = api.xddOrderGaps(missing);
+  if (noPass.indexOf('待静香报') !== -1 || noPass.indexOf('缺Pass To') !== -1) fail('Pass To gaps must stay hidden when Pass To is not visible');
+  else pass('Pass To gaps hidden without Pass To visibility');
+  api._canSeeCost = true;
+  api._canSeePassTo = true;
+
+  const month = api.xddGapMonthNow();
+  const rows = [
+    Object.assign({}, missing, {id: 'g1', customer_no: 11, followup: 'F1', submit_date: month + '-02'}),
+    Object.assign({}, missing, {id: 'g2', customer_no: 12, followup: 'F2', submit_date: '2020-01-02'}),
+    Object.assign({}, complete, {id: 'g3', customer_no: 13, submit_date: month + '-03'}),
+  ];
+  const monthHits = api.xddFilterGapRows(rows, {scope: 'month', month: month});
+  if (monthHits.length !== 1 || monthHits[0].id !== 'g1') fail('month scope should keep current-month gaps only: ' + JSON.stringify(monthHits.map(r => r.id)));
+  else pass('xddFilterGapRows defaults to current-month gaps');
+  const allHits = api.xddFilterGapRows(rows, {scope: 'all'});
+  if (allHits.length !== 2) fail('all-history scope should include older gaps');
+  else pass('xddFilterGapRows can show all history');
+  const followHits = api.xddFilterGapRows(rows, {scope: 'all', follower: 'F2'});
+  if (followHits.length !== 1 || followHits[0].id !== 'g2') fail('follower filter mismatch');
+  else pass('xddFilterGapRows filters by follower');
 }
 
 function main() {

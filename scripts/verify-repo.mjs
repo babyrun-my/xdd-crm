@@ -246,6 +246,11 @@ function checkV2Invariants() {
     'xddSaveInFlight',
     'xddIsAnomalyOrder',
     "filterByStatus('异常核查'",
+    'xddIsDiscontinuedProject',
+    'xddAnomalyReasons',
+    'xddFindDuplicateOrder',
+    '该项目已停止服务，无法下单。',
+    '发现近7天相同客户相同项目的订单 #',
   ];
   for (const token of required) {
     if (!html.includes(token)) fail(rel + ' missing invariant: ' + token);
@@ -271,6 +276,166 @@ function checkV2Invariants() {
   else pass(rel + ' ./assets references resolve (' + seen.size + ' unique files)');
 }
 
+function extractNamedFunction(src, name) {
+  const needle = 'function ' + name + '(';
+  const start = src.indexOf(needle);
+  if (start < 0) return null;
+  const brace = src.indexOf('{', start);
+  if (brace < 0) return null;
+  let depth = 0;
+  for (let i = brace; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return src.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+function loadV2Helpers() {
+  const html = readUtf8('xdd-v2-supabase.html');
+  const names = [
+    'xddTodayMYT',
+    'xddMarginGuardNum',
+    'xddIsCancelledOrder',
+    'xddIsDiscontinuedProject',
+    'xddAnomalyReasons',
+    'xddIsAnomalyOrder',
+    'xddNormOrderIdent',
+    'xddOrderCreatedMs',
+    'xddFindDuplicateOrder',
+  ];
+  const parts = [];
+  for (const name of names) {
+    const fn = extractNamedFunction(html, name);
+    if (!fn) {
+      fail('could not extract function ' + name + ' from xdd-v2-supabase.html');
+      return null;
+    }
+    parts.push(fn);
+  }
+  const sandbox = { _canSeeCost: true };
+  const xddCanSeeCost = function() { return !!sandbox._canSeeCost; };
+  const fn = new Function(
+    'xddCanSeeCost',
+    parts.join('\n') +
+      '\nreturn {' +
+      '\n  xddTodayMYT: xddTodayMYT,' +
+      '\n  xddIsDiscontinuedProject: xddIsDiscontinuedProject,' +
+      '\n  xddAnomalyReasons: xddAnomalyReasons,' +
+      '\n  xddIsAnomalyOrder: xddIsAnomalyOrder,' +
+      '\n  xddFindDuplicateOrder: xddFindDuplicateOrder,' +
+      '\n  xddIsCancelledOrder: xddIsCancelledOrder' +
+      '\n};'
+  );
+  return Object.assign(sandbox, fn(xddCanSeeCost));
+}
+
+function checkWave11aHelpers() {
+  const api = loadV2Helpers();
+  if (!api) return;
+
+  const discontinued = [
+    '马来西亚六个月多次商务EVISA',
+    '马来西亚六个月多次商务EVISA（包签）',
+    '马来西亚六个月多次商务EVISA（自备资料）',
+    '马来西亚 六个月 多次 商务 evisa',
+    '马来西亚6个月多次商务EVISA',
+  ];
+  for (const name of discontinued) {
+    if (!api.xddIsDiscontinuedProject(name)) fail('xddIsDiscontinuedProject should match: ' + name);
+    else pass('xddIsDiscontinuedProject matches discontinued variant');
+  }
+  const allowed = [
+    '东马半年续签（6个月）',
+    '东马半年',
+    '马来西亚电子签（EVISA）',
+    '西马半年演绎证',
+    '西马半年老人签',
+    '',
+  ];
+  for (const name of allowed) {
+    if (api.xddIsDiscontinuedProject(name)) fail('xddIsDiscontinuedProject must not match: ' + name);
+    else pass('xddIsDiscontinuedProject does not block unrelated project');
+  }
+
+  api._canSeeCost = true;
+  const zeroPrice = {price: 0, cost: 100, pass_to: 'A', status: '未完成', progress: '待递交'};
+  const negMargin = {price: 50, cost: 80, pass_to: 'A', status: '未完成', progress: '待递交'};
+  const missingPass = {price: 100, cost: 50, pass_to: '', status: '未完成', progress: '待递交'};
+  const pendingPass = {price: 100, cost: 50, pass_to: '待静香报', status: '未完成', progress: '待递交'};
+  const healthy = {price: 100, cost: 50, pass_to: 'A', status: '未完成', progress: '待递交'};
+  const cancelled = {price: 0, cost: 100, pass_to: '', status: '已取消', progress: '已取消'};
+
+  function sameReasons(row, expected) {
+    const got = api.xddAnomalyReasons(row);
+    return JSON.stringify(got) === JSON.stringify(expected);
+  }
+  if (!sameReasons(zeroPrice, ['卖价为0', '负毛利'])) fail('xddAnomalyReasons zero-price mismatch: ' + JSON.stringify(api.xddAnomalyReasons(zeroPrice)));
+  else pass('xddAnomalyReasons labels 卖价为0 and 负毛利');
+  if (!sameReasons(negMargin, ['负毛利'])) fail('xddAnomalyReasons negative-margin mismatch: ' + JSON.stringify(api.xddAnomalyReasons(negMargin)));
+  else pass('xddAnomalyReasons labels 负毛利');
+  if (!sameReasons(missingPass, ['缺Pass To'])) fail('xddAnomalyReasons missing Pass To mismatch: ' + JSON.stringify(api.xddAnomalyReasons(missingPass)));
+  else pass('xddAnomalyReasons labels 缺Pass To');
+  if (!sameReasons(pendingPass, ['待静香报'])) fail('xddAnomalyReasons 待静香报 mismatch: ' + JSON.stringify(api.xddAnomalyReasons(pendingPass)));
+  else pass('xddAnomalyReasons labels 待静香报');
+  if (api.xddAnomalyReasons(healthy).length !== 0) fail('xddAnomalyReasons healthy order should be empty');
+  else pass('xddAnomalyReasons healthy order has no reasons');
+  if (api.xddAnomalyReasons(cancelled).length !== 0) fail('xddAnomalyReasons cancelled order should be empty');
+  else pass('xddAnomalyReasons skips cancelled orders');
+
+  for (const row of [zeroPrice, negMargin, missingPass, pendingPass, healthy, cancelled]) {
+    const anomaly = api.xddIsAnomalyOrder(row);
+    const reasons = api.xddAnomalyReasons(row);
+    if (anomaly !== (reasons.length > 0)) {
+      fail('xddIsAnomalyOrder diverged from xddAnomalyReasons for ' + JSON.stringify(row));
+    }
+  }
+  pass('xddIsAnomalyOrder reuses xddAnomalyReasons');
+
+  api._canSeeCost = false;
+  const hiddenCostReasons = api.xddAnomalyReasons(zeroPrice);
+  if (hiddenCostReasons.indexOf('卖价为0') !== -1 || hiddenCostReasons.indexOf('负毛利') !== -1) {
+    fail('price/cost anomaly reasons must stay hidden when cost is not visible: ' + JSON.stringify(hiddenCostReasons));
+  } else {
+    pass('price/cost anomaly reasons hidden without cost visibility');
+  }
+  if (!api.xddIsAnomalyOrder(missingPass)) fail('Pass To anomaly must still match without cost visibility');
+  else pass('Pass To anomaly still matches without cost visibility');
+  api._canSeeCost = true;
+
+  const today = api.xddTodayMYT();
+  const recent = {
+    id: 'r1', customer_no: 5864, name: 'TAN AH KOW', passport: 'A1234567',
+    project: '东马半年', submit_date: today, status: '未完成', progress: '待递交',
+  };
+  const rows = [
+    recent,
+    {id: 'r2', customer_no: 5001, name: 'TAN AH KOW', passport: 'A1234567', project: '东马半年', submit_date: '2020-01-01', status: '未完成', progress: '待递交'},
+    {id: 'r3', customer_no: 5002, name: 'TAN AH KOW', passport: 'A1234567', project: '东马半年', submit_date: today, status: '已取消', progress: '已取消'},
+    {id: 'r4', customer_no: 5003, name: 'OTHER', passport: 'B7654321', project: '东马半年', submit_date: today, status: '未完成', progress: '待递交'},
+    {id: 'r5', customer_no: 5004, name: 'TAN AH KOW', passport: 'A1234567', project: '东马一年', submit_date: today, status: '未完成', progress: '待递交'},
+    {id: 'r6', customer_no: 5005, name: 'TAN AH KOW', passport: 'A1234567', project: '东马半年', submit_date: today, status: '未完成', progress: '待递交', deleted_at: '2026-01-01'},
+  ];
+  const hit = api.xddFindDuplicateOrder({name: 'TAN AH KOW', passport: 'A1234567', project: '东马半年'}, rows);
+  if (!hit || hit.customer_no !== 5864) fail('xddFindDuplicateOrder should find recent same-passport same-project order, got ' + JSON.stringify(hit));
+  else pass('xddFindDuplicateOrder finds recent same customer and project');
+
+  const missPassport = api.xddFindDuplicateOrder({name: 'TAN AH KOW', passport: 'ZZ999', project: '东马半年'}, rows);
+  if (missPassport) fail('xddFindDuplicateOrder must prefer passport identity over name');
+  else pass('xddFindDuplicateOrder prefers passport identity');
+
+  const nameHit = api.xddFindDuplicateOrder({name: 'TAN AH KOW', passport: '', project: '东马半年'}, rows);
+  if (!nameHit || nameHit.customer_no !== 5864) fail('xddFindDuplicateOrder should fall back to exact normalized name');
+  else pass('xddFindDuplicateOrder falls back to exact normalized name');
+
+  const nameMiss = api.xddFindDuplicateOrder({name: 'tan ah kow', passport: '', project: '东马半年'}, rows);
+  if (nameMiss) fail('xddFindDuplicateOrder name match should be exact after normalize, not case-folded');
+  else pass('xddFindDuplicateOrder name match stays exact');
+}
+
 function main() {
   const major = Number(process.versions.node.split('.')[0]);
   if (!Number.isFinite(major) || major < 20) {
@@ -283,6 +448,7 @@ function main() {
   checkServerAndBasicAuth();
   checkSecretLeaks();
   checkV2Invariants();
+  checkWave11aHelpers();
 
   console.log('');
   console.log(passes.length + ' passed, ' + failures.length + ' failed');

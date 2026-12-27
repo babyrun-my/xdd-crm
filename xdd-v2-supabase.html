@@ -605,7 +605,7 @@
     .bnav-center { width: 40px; height: 40px; margin-top: -12px; flex: 0 0 40px; }
     .main { padding-bottom: 96px; }
   }
-  /* 客户页 5 个筛选标签：窄屏紧凑单行，必要时标签栏自身横向滑动 */
+  /* 客户页 6 个筛选标签：窄屏紧凑单行，必要时标签栏自身横向滑动 */
   @media(max-width:768px) {
     #page-customers .filter-bar .tab-group { width: 100%; }
     #page-customers .tab-group .tab {
@@ -1052,6 +1052,7 @@
           <button class="tab" onclick="filterByStatus('已完成', this)">已完成</button>
           <button class="tab" onclick="filterByStatus('待递交', this)">待递交</button>
           <button class="tab" onclick="filterByStatus('待付款', this)">待付款</button>
+          <button class="tab" onclick="filterByStatus('异常核查', this)">异常核查</button>
         </div>
         <select class="filter-select" id="cust-proj-filter" onchange="filterByProject(this.value)"><option value="">项目内容</option></select>
         <select class="filter-select" id="month-filter-sel" onchange="filterByMonth(this.value)"><option value="">月份</option></select>
@@ -3079,8 +3080,19 @@ function statusSelectHtml(val) {
 
 
 
-var _savingCustomer = false; // submit lock
+var xddSaveInFlight = false; // in-flight submit lock for order create/edit
+var _savingCustomer = false; // alias kept in sync with xddSaveInFlight
 var _saveNewCustomerAndNext = false;
+function xddSetSaveInFlight(on) {
+  xddSaveInFlight = !!on;
+  _savingCustomer = xddSaveInFlight;
+}
+function xddSetEditSaveButton(disabled, saving) {
+  var btn = document.getElementById('edit-save-btn');
+  if (!btn) return;
+  btn.disabled = !!disabled;
+  btn.textContent = saving ? '保存中...' : '💾 保存';
+}
 function xddNewOrderRequiredFields() {
   return [
     {key: 'followup', label: '跟进人', el: document.getElementById('add-followup')},
@@ -3163,12 +3175,13 @@ function xddSetAddSaveButtons(disabled, saving) {
   if (nextBtn) { nextBtn.disabled = !!disabled; nextBtn.textContent = saving ? '保存中...' : '保存并新增下一位'; }
 }
 async function saveNewCustomer(andNext) {
+  if (xddSaveInFlight === true) return; // ignore duplicate submit while in flight
+  xddSetSaveInFlight(true);
+  xddSetAddSaveButtons(true, true);
+  try {
   _saveNewCustomerAndNext = !!andNext;
   // 新增硬拦截：4 项 trim 后必须非空；失败时绝不发写入请求，也不进入「新增下一位」
   if (!xddValidateNewOrderRequired()) return;
-  if (_savingCustomer) return; // prevent duplicate submissions
-  _savingCustomer = true;
-  xddSetAddSaveButtons(true, true);
 
   const name = document.querySelector('#page-addcustomer input[placeholder="请输入护照名字"]')?.value.trim();
   const passport = document.querySelector('#page-addcustomer input[placeholder="请输入护照号"]')?.value.trim();
@@ -3188,22 +3201,16 @@ async function saveNewCustomer(andNext) {
 
   if (costRequired && costRaw === '') {
     alert('请填写本钱，不能为空');
-    _savingCustomer = false;
-    xddSetAddSaveButtons(false, false);
     if (costEl) costEl.focus();
     return;
   }
 
   if (!name || !passport || !project || !deposit || !price || !agent || !followup || !passTo) {
     alert('请填写所有必填项（除支付方式外）');
-    _savingCustomer = false;
-    xddSetAddSaveButtons(false, false);
     return;
   }
 
   if (!xddConfirmMarginGuardrail(price, costRequired ? costRaw : 0)) {
-    _savingCustomer = false;
-    xddSetAddSaveButtons(false, false);
     return;
   }
 
@@ -3232,8 +3239,6 @@ async function saveNewCustomer(andNext) {
     await sbInsert('customers', xddFilterCustomerInsert(custData));
   } catch (e) {
     xddShowError('保存客户失败（未写入数据库，请重试）：' + xddErrorText(e));
-    _savingCustomer = false;
-    xddSetAddSaveButtons(false, false);
     return;
   }
   if (XDD_ENABLE_GAS_SYNC && window.XDD_GAS_SYNC_URL) {
@@ -3344,12 +3349,6 @@ async function saveNewCustomer(andNext) {
   if (rowRef === tr || !rowRef._xddOrig) rowRef._xddOrig = xddPickCustFields(custData); // 真实行已由 buildAndInsertCustRow 按服务端数据建立快照，保留
   xddApplyRowPermissions(rowRef);
 
-  // Unlock submit button
-  setTimeout(function() {
-    _savingCustomer = false;
-    xddSetAddSaveButtons(false, false);
-  }, 3000);
-
   // Receipt number = this row's displayed No. (matches the customer list, so it can be
   // found again later for a re-print), set after renumberRows() has run above.
   // 合并修正：新增后列表已重拉（fix1），本地 tr 可能已脱离 DOM，cells[0] 不再被 renumberRows 更新；
@@ -3376,6 +3375,10 @@ async function saveNewCustomer(andNext) {
   // Show receipt
   const modal = document.getElementById('receipt-modal');
   modal.style.display = 'flex';
+  } finally {
+    xddSetSaveInFlight(false);
+    xddSetAddSaveButtons(false, false);
+  }
 }
 
 var _reprintMode = false; // true while the receipt modal is showing an EXISTING customer (re-print), not a brand-new one
@@ -3519,8 +3522,12 @@ function closeEditModal() {
   document.getElementById('edit-cust-modal').style.display = 'none';
   _editModalTr = null;
 }
-function saveEditModal() {
+async function saveEditModal() {
   if (!_editModalTr) return;
+  if (xddSaveInFlight === true) return; // ignore duplicate submit while in flight
+  xddSetSaveInFlight(true);
+  xddSetEditSaveButton(true, true);
+  try {
   var tr = _editModalTr;
   var tds = tr.querySelectorAll('td');
   // Pass To / 本钱 必填：字段可编辑时为空（或仅空格）则拦截并提示补填；本钱 0 放行
@@ -3606,10 +3613,14 @@ function saveEditModal() {
   if (typeof recalcBalance==='function') recalcBalance(tr);
   if (typeof updateValidDays==='function') updateValidDays(tr);
   window._xddSkipMarginGuardOnce = true;
-  if (typeof window.saveFullRowToStorage==='function') window.saveFullRowToStorage(tr);
+  if (typeof window.saveFullRowToStorage==='function') await window.saveFullRowToStorage(tr);
   else window._xddSkipMarginGuardOnce = false;
   if (typeof syncDashboard==='function') syncDashboard();
   closeEditModal();
+  } finally {
+    xddSetSaveInFlight(false);
+    xddSetEditSaveButton(false, false);
+  }
 }
 // Row click → open edit modal (ignore interactive elements)
 document.getElementById('cust-tbody').addEventListener('click', function(e) {
@@ -3693,8 +3704,11 @@ function xddCustFilterParts() {   // 非敏感筛选（与原实现相同的参�
   if (_custFilterMonth) parts.push('submit_date=like.' + encodeURIComponent(_custFilterMonth + '%'));
   if (_custFilterProject) parts.push('project=eq.' + encodeURIComponent(_custFilterProject));
   if (_custFilterStatus === '待递交') parts.push('progress=eq.' + encodeURIComponent('待递交'));
-  else if (_custFilterStatus !== '全部' && _custFilterStatus !== '待付款') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
+  else if (_custFilterStatus !== '全部' && !xddCustStatusNeedsClientFilter(_custFilterStatus)) parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   return parts;
+}
+function xddCustStatusNeedsClientFilter(status) {
+  return status === '待付款' || status === '异常核查';
 }
 // ── [a0 2026-12-15] 搜索索引：按 customer_no 分段并行拉取 + 15 秒内存缓存 ──
 // 根因：v_customers 每页都要整体重算，offset 翻页越往后越慢；串行 6 页 ≈ 11–14 秒。
@@ -3703,7 +3717,11 @@ function xddCustFilterParts() {   // 非敏感筛选（与原实现相同的参�
 var XDD_CUST_IDX_SEG_WIDTH = 1000;    // = SB_PAGE_SIZE = pgrst.db_max_rows
 var XDD_CUST_IDX_CONCURRENCY = 6;     // 最多同时 6 个分段请求
 var XDD_CUST_IDX_TTL_MS = 15000;      // (a') 缓存有效期 15 秒
-var XDD_CUST_IDX_SELECT = 'id,customer_no,name,passport,agent,project,price,extra_fee,deposit,status,progress';   // 搜索列 + 待付款口径所需金额/状态（非关键字）
+var XDD_CUST_IDX_SELECT = 'id,customer_no,name,passport,agent,project,price,extra_fee,deposit,status,progress,pass_to';   // 搜索列 + 待付款/异常核查口径所需字段（非关键字）
+function xddCustIdxSelectCols() {
+  // cost 仅 admin 可读；非 admin 带上 cost 会触发列级权限错误，异常核查仍可按 Pass To 过滤
+  return (typeof xddCanSeeCost === 'function' && xddCanSeeCost()) ? (XDD_CUST_IDX_SELECT + ',cost') : XDD_CUST_IDX_SELECT;
+}
 // [r2] 缓存整体封装在一个闭包里：store / gen / 数据时间都不对外暴露，也不挂到 window。
 // 对外只暴露 5 个函数：xddCustIdxCacheClear / xddCustIdxGet / xddCustIdxMarkDupCheck / xddCustIdxClearAge / xddCustIdxRenderAge。
 // 键 = 用户 id + 角色 + 筛选条件，不含关键字。
@@ -3810,7 +3828,7 @@ function xddCustIdxSegments(maxNo, width) {
   return segs;
 }
 async function xddCustIdxFetchSegment(base, seg) {
-  var parts = ['select=' + XDD_CUST_IDX_SELECT].concat(base);
+  var parts = ['select=' + xddCustIdxSelectCols()].concat(base);
   if (seg.lo != null) parts.push('customer_no=gte.' + seg.lo);
   if (seg.hi != null) parts.push('customer_no=lt.' + seg.hi);
   var r = await sbFetch('/rest/v1/v_customers?' + parts.join('&'), {headers: {'Prefer': 'count=exact'}});
@@ -3854,10 +3872,23 @@ function xddIsPaymentDueOrder(r) {
   if (typeof xddIsCancelledOrder === 'function' && xddIsCancelledOrder(r)) return false;
   return calcPending(r.price, r.extra_fee, r.deposit) > 0;
 }
+// 异常核查：未取消的有效订单，命中零卖价 / 负毛利 / Pass To 缺失或仍为「待静香报」
+function xddIsAnomalyOrder(row) {
+  if (!row || row.deleted_at) return false;
+  if (typeof xddIsCancelledOrder === 'function' && xddIsCancelledOrder(row)) return false;
+  var cost = (typeof xddMarginGuardNum === 'function') ? xddMarginGuardNum(row.cost) : (parseFloat(row.cost) || 0);
+  var price = (typeof xddMarginGuardNum === 'function') ? xddMarginGuardNum(row.price) : (parseFloat(row.price) || 0);
+  if (cost > 0 && price === 0) return true;
+  if (cost > 0 && price < cost) return true;
+  var passTo = String(row.pass_to == null ? '' : row.pass_to).trim();
+  if (!passTo || passTo === '待静香报') return true;
+  return false;
+}
 function xddCustApplyClientFilters(rows, esc) {
   var out = rows || [];
   if (esc) out = xddCustKeywordFilter(out, esc);
   if (_custFilterStatus === '待付款') out = out.filter(xddIsPaymentDueOrder);
+  if (_custFilterStatus === '异常核查') out = out.filter(xddIsAnomalyOrder);
   return out;
 }
 async function fetchCustPageByKeyword(offset, esc, opts) {
@@ -3880,7 +3911,7 @@ function buildCustQuery(offset) {
   }
   if (_custFilterStatus === '待递交') {
     parts.push('progress=eq.' + encodeURIComponent('待递交'));
-  } else if (_custFilterStatus !== '全部' && _custFilterStatus !== '待付款') {
+  } else if (_custFilterStatus !== '全部' && !xddCustStatusNeedsClientFilter(_custFilterStatus)) {
     parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   }
   return '?' + parts.join('&');
@@ -3891,8 +3922,8 @@ async function fetchCustPage(offset, popts) {
   var query = buildCustQuery(offset);
   try {
     var kwEsc = xddCustKeywordEsc();
-    // 关键字、以及 REST 无法表达的「待付款」计算口径，都走分段索引后在浏览器过滤；关键字不进网址。
-    if (kwEsc || _custFilterStatus === '待付款') return await fetchCustPageByKeyword(offset, kwEsc, popts);
+    // 关键字、以及 REST 无法表达的「待付款 / 异常核查」计算口径，都走分段索引后在浏览器过滤；关键字不进网址。
+    if (kwEsc || xddCustStatusNeedsClientFilter(_custFilterStatus)) return await fetchCustPageByKeyword(offset, kwEsc, popts);
     xddCustIdxClearAge();
     var r = await sbFetch('/rest/v1/v_customers' + query, {headers: {'Prefer': 'count=exact'}});
     var rowsOut = await xddReadJson(r);
@@ -4488,7 +4519,7 @@ async function saveFinanceRecord() {
       </div>
       <div style="display:flex;gap:10px;justify-content:flex-end;border-top:1px solid #E5E7EB;padding-top:14px;">
         <button onclick="closeEditModal()" style="padding:9px 22px;border:1px solid #D1D5DB;border-radius:8px;background:#fff;color:#374151;font-size:13px;font-weight:600;cursor:pointer;">取消</button>
-        <button onclick="saveEditModal()" style="padding:9px 22px;border:none;border-radius:8px;background:#1E3A5F;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">💾 保存</button>
+        <button id="edit-save-btn" onclick="saveEditModal()" style="padding:9px 22px;border:none;border-radius:8px;background:#1E3A5F;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">💾 保存</button>
       </div>
     </div>
   </div>
@@ -4598,7 +4629,7 @@ async function fetchAllMatchingForExport() {
   if (_custFilterMonth) parts.push('submit_date=like.' + encodeURIComponent(_custFilterMonth + '%'));
   if (_custFilterProject) parts.push('project=eq.' + encodeURIComponent(_custFilterProject));
   if (_custFilterStatus === '待递交') parts.push('progress=eq.' + encodeURIComponent('待递交'));
-  else if (_custFilterStatus !== '全部' && _custFilterStatus !== '待付款') parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
+  else if (_custFilterStatus !== '全部' && !xddCustStatusNeedsClientFilter(_custFilterStatus)) parts.push('status=eq.' + encodeURIComponent(_custFilterStatus));
   var rows = await sbSelectAllStrict('v_customers', '?' + parts.join('&')); // 失败即抛出 → 不导出残缺数据
   if (typeof xddCustApplyClientFilters === 'function') rows = xddCustApplyClientFilters(rows, esc);
   else if (esc) rows = xddCustKeywordFilter(rows, esc);

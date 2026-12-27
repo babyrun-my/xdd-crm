@@ -177,10 +177,63 @@
     background: var(--card-blue); padding: 20px;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
   }
+  button.pending-item {
+    border: 0; width: 100%; margin: 0; cursor: pointer; font: inherit; text-align: center;
+    color: inherit; appearance: none; -webkit-appearance: none;
+  }
+  button.pending-item:hover { background: #DBEAFE; }
+  button.pending-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; background: #DBEAFE; }
   .pending-item-icon { font-size: 28px; color: var(--accent); }
   .pending-item-label { color: var(--text-light); font-size: 13px; }
   .pending-item-num { font-size: 28px; font-weight: 800; color: var(--text); }
   .pending-item-sub { font-size: 11px; color: var(--text-light); }
+  .pending-item-hint { font-size: 11px; color: var(--accent); font-weight: 700; }
+  .dash-pending-sheet {
+    display: none; position: fixed; inset: 0; z-index: 190;
+    background: rgba(8,21,64,0.55); align-items: flex-end; justify-content: center;
+  }
+  .dash-pending-sheet.open { display: flex; }
+  .dash-pending-panel {
+    background: #fff; width: 100%; max-width: 560px; max-height: 88vh;
+    border-radius: 16px 16px 0 0; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .dash-pending-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+    padding: 16px 16px 12px; border-bottom: 1px solid var(--border);
+  }
+  .dash-pending-title { font-size: 16px; font-weight: 800; color: var(--text); }
+  .dash-pending-sub { font-size: 12px; color: var(--text-light); margin-top: 4px; line-height: 1.45; }
+  .dash-pending-close {
+    border: 0; background: #F1F5F9; color: #334155; width: 36px; height: 36px;
+    border-radius: 10px; font-size: 20px; line-height: 1; cursor: pointer; flex: 0 0 36px;
+  }
+  .dash-pending-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .dash-pending-body { overflow: auto; padding: 12px 12px 20px; -webkit-overflow-scrolling: touch; }
+  .dash-pending-row {
+    display: block; width: 100%; text-align: left; background: #fff;
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px;
+    margin-bottom: 8px; cursor: pointer; font: inherit; color: inherit;
+  }
+  .dash-pending-row:hover, .dash-pending-row:focus-visible { border-color: #93C5FD; outline: none; background: #F8FBFF; }
+  .dash-pending-row-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .dash-pending-no { font-weight: 800; color: var(--accent); }
+  .dash-pending-name { font-weight: 700; color: var(--text); flex: 1; }
+  .dash-pending-status {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; background: #FEF3C7; color: #92400E; white-space: nowrap;
+  }
+  .dash-pending-meta { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+  .dash-pending-retry {
+    display: inline-block; margin-top: 10px; border: 0; border-radius: 8px;
+    background: var(--accent); color: #fff; font: inherit; font-weight: 700;
+    padding: 8px 14px; cursor: pointer;
+  }
+  #dash-pending-edit-host { display: none; }
+  @media (min-width: 769px) {
+    .dash-pending-sheet { align-items: center; padding: 24px; }
+    .dash-pending-panel { border-radius: 16px; max-height: 80vh; }
+  }
 
   /* ── EXPIRE GRID ── */
   .expire-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 16px; }
@@ -1129,24 +1182,27 @@
         <div class="section-card">
           <div class="section-title"><span class="icon dora-sm-icon"></span> 待处理</div>
           <div class="pending-grid">
-            <div class="pending-item">
+            <button type="button" class="pending-item" data-pending-progress="待递交" aria-label="查看待递交订单名单">
               <div class="pending-item-icon">📋</div>
               <div class="pending-item-label">待递交</div>
               <div class="pending-item-num" id="dash-pending-submit">0</div>
               <div class="pending-item-sub">位</div>
-            </div>
-            <div class="pending-item">
+              <div class="pending-item-hint">查看名单</div>
+            </button>
+            <button type="button" class="pending-item" data-pending-progress="待补资料" aria-label="查看待补资料订单名单">
               <div class="pending-item-icon">👤</div>
               <div class="pending-item-label">待补资料</div>
               <div class="pending-item-num" id="dash-pending-docs">0</div>
               <div class="pending-item-sub">位</div>
-            </div>
-            <div class="pending-item">
+              <div class="pending-item-hint">查看名单</div>
+            </button>
+            <button type="button" class="pending-item" data-pending-progress="审批中" aria-label="查看审批中订单名单">
               <div class="pending-item-icon">🔍</div>
               <div class="pending-item-label">审批中</div>
               <div class="pending-item-num" id="dash-pending-review">0</div>
               <div class="pending-item-sub">位</div>
-            </div>
+              <div class="pending-item-hint">查看名单</div>
+            </button>
           </div>
         </div>
         <div class="section-card">
@@ -1258,6 +1314,7 @@
           <div class="proj-card"><span class="proj-icon">✈️</span><div><div class="proj-name">EVISA</div><div class="proj-month-num">本月 8 单</div><div class="proj-month-myr">MYR 2,400</div></div></div>
         </div>
       </div>
+      <div id="dash-pending-edit-host" aria-hidden="true"></div>
     </div>
 
     <!-- ══ PAGE: CUSTOMERS ══ -->
@@ -1686,6 +1743,19 @@
 
   </div><!-- /main -->
 </div><!-- /layout -->
+
+<div class="dash-pending-sheet" id="dash-pending-sheet" role="dialog" aria-modal="true" aria-labelledby="dash-pending-title" hidden>
+  <div class="dash-pending-panel">
+    <div class="dash-pending-head">
+      <div>
+        <div class="dash-pending-title" id="dash-pending-title">待处理订单</div>
+        <div class="dash-pending-sub" id="dash-pending-sub">点开订单可查看详情</div>
+      </div>
+      <button type="button" class="dash-pending-close" id="dash-pending-close" aria-label="关闭名单">✕</button>
+    </div>
+    <div class="dash-pending-body" id="dash-pending-list"><div class="empty">加载中...</div></div>
+  </div>
+</div>
 
 <!-- ── MODAL: CLAIM ACCESS：P0 已移除报销二次口令，改为按登录角色判断（见 openClaimAccess）── -->
 
@@ -4003,6 +4073,9 @@ async function saveEditModal() {
     if (typeof xddCustIdxCacheClear === 'function') xddCustIdxCacheClear();
     _gapRowsCache = [];
     xddLoadGapPage({bypassCache: true});
+  }
+  if (typeof xddDashPendingSheetOpen === 'function' && xddDashPendingSheetOpen() && typeof xddReloadDashPendingList === 'function') {
+    xddReloadDashPendingList();
   }
   } finally {
     xddSetSaveInFlight(false);
@@ -6869,8 +6942,72 @@ else xddAuthInit();
 
 // ===== LOAD SAVED CUSTOMERS FROM LOCALSTORAGE =====
 
+// ── XDD DASH PENDING HELPERS BEGIN ──
+var XDD_DASH_PENDING = {
+  '待递交': {countId: 'dash-pending-submit', countKey: 'pending_submit'},
+  '待补资料': {countId: 'dash-pending-docs', countKey: 'pending_docs'},
+  '审批中': {countId: 'dash-pending-review', countKey: 'pending_review'}
+};
+function xddDashPendingMeta(progress) {
+  return XDD_DASH_PENDING[progress] || null;
+}
+function xddDashPendingMatch(row, progress) {
+  return !!(row && !row.deleted_at && row.progress === progress);
+}
+function xddDashPendingNormDate(v) {
+  var s = String(v == null ? '' : v).trim().replace(/\//g, '-');
+  return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '';
+}
+function xddDashPendingSort(rows) {
+  return (rows || []).slice().sort(function(a, b) {
+    var da = xddDashPendingNormDate(a && a.submit_date);
+    var db = xddDashPendingNormDate(b && b.submit_date);
+    if (!da && db) return 1;
+    if (da && !db) return -1;
+    if (da !== db) return da < db ? -1 : 1;
+    return Number(a && a.customer_no || 0) - Number(b && b.customer_no || 0);
+  });
+}
+function xddDashPendingFilter(rows, progress) {
+  return xddDashPendingSort((rows || []).filter(function(r) { return xddDashPendingMatch(r, progress); }));
+}
+function xddDashPendingQuery(progress) {
+  if (!xddDashPendingMeta(progress)) return '';
+  return '?deleted_at=is.null&progress=eq.' + encodeURIComponent(progress)
+    + '&select=id,customer_no,name,project,followup,submit_date,status,progress,deleted_at'
+    + '&order=submit_date.asc.nullslast,customer_no.asc,id.asc';
+}
+function xddDashPendingShortNo(row) {
+  if (!row || row.customer_no == null || String(row.customer_no).trim() === '') return '#—';
+  return '#' + String(row.customer_no).trim();
+}
+function xddDashPendingStatusMark(row) {
+  var st = row && row.status != null ? String(row.status).trim() : '';
+  if (!st || st === '未完成') return '';
+  return st;
+}
+function xddDashPendingEmptyText(progress) {
+  return '当前没有' + String(progress || '待处理') + '订单';
+}
+function xddDashPendingCountFromSummary(summary, progress) {
+  var meta = xddDashPendingMeta(progress);
+  if (!meta || !summary) return null;
+  var n = Number(summary[meta.countKey]);
+  return isFinite(n) ? Math.round(n) : null;
+}
+function xddDashPendingListMatchesCount(rows, summary, progress) {
+  var n = xddDashPendingCountFromSummary(summary, progress);
+  if (n === null) return true;
+  return xddDashPendingFilter(rows, progress).length === n;
+}
+// ── XDD DASH PENDING HELPERS END ──
+
 // ===== DASHBOARD（一次 get_dashboard_summary；失败不把统计刷成 0）=====
 var _dashSummary = null;
+var _dashPendingSource = '';
+var _dashPendingProgress = '';
+var _dashPendingGen = 0;
+var _dashPendingOpener = null;
 var _dashReqGen = 0;
 var _dashInflight = null;
 var _dashInflightKey = '';
@@ -7095,12 +7232,14 @@ async function loadDashboardStatsFromSupabase() {
     try {
       var summary = await fetchDashboardSummary(pMonth, pBonus);
       if (gen !== _dashReqGen) return;
+      _dashPendingSource = 'rpc';
       applyDashboardSummary(summary, requested);
     } catch (e) {
       if (gen !== _dashReqGen) return;
       try {
         var fbRows = await sbSelectAllStrict('v_customers', '?deleted_at=is.null&order=customer_no.desc,id.desc');
         if (gen !== _dashReqGen) return;
+        _dashPendingSource = 'fallback';
         applyDashboardSummary(xddBuildDashboardSummaryFromRows(fbRows, pMonth, pBonus), requested);
       } catch (e2) {
         xddShowError('加载仪表盘失败：' + xddErrorText(e), {retry: function() { loadDashboardStatsFromSupabase(); }});
@@ -7417,6 +7556,154 @@ function wireRowEvents(tr) {
   if (dateInput) dateInput.addEventListener('change', function(){ if(typeof updateValidDays==='function') updateValidDays(tr); window.saveFullRowToStorage(tr); });
 }
 
+function xddDashPendingSheetOpen() {
+  var sheet = document.getElementById('dash-pending-sheet');
+  return !!(sheet && sheet.classList.contains('open'));
+}
+function xddDashPendingSetTileCount(progress, n) {
+  var meta = xddDashPendingMeta(progress);
+  if (!meta || n === null || n === undefined) return;
+  xddSetCount(meta.countId, n);
+  if (_dashSummary && typeof _dashSummary === 'object') _dashSummary[meta.countKey] = Math.round(Number(n) || 0);
+}
+function xddCloseDashPendingList() {
+  var sheet = document.getElementById('dash-pending-sheet');
+  if (!sheet) return;
+  sheet.classList.remove('open');
+  sheet.hidden = true;
+  _dashPendingProgress = '';
+  if (_dashPendingOpener && _dashPendingOpener.focus) try { _dashPendingOpener.focus(); } catch (e) {}
+  _dashPendingOpener = null;
+}
+function xddRenderDashPendingList(progress, rows, opts) {
+  var list = document.getElementById('dash-pending-list');
+  var title = document.getElementById('dash-pending-title');
+  var sub = document.getElementById('dash-pending-sub');
+  if (!list) return;
+  opts = opts || {};
+  var shown = xddDashPendingFilter(rows, progress);
+  if (title) title.textContent = progress + '订单';
+  if (opts.loading) {
+    if (sub) sub.textContent = '正在按首页统计口径加载订单…';
+    list.innerHTML = '<div class="empty">正在加载订单名单…</div>';
+    return;
+  }
+  if (sub) {
+    var src = _dashPendingSource === 'fallback' ? '备用统计' : '首页统计';
+    sub.textContent = '共 ' + shown.length + ' 单 · 按递交日期从早到晚 · 与' + src + '同一口径';
+  }
+  if (opts.error) {
+    list.innerHTML = '<div class="empty">加载订单名单失败，请重试。<br><button type="button" class="dash-pending-retry" id="dash-pending-retry">重新加载</button></div>';
+    var retry = document.getElementById('dash-pending-retry');
+    if (retry) retry.onclick = function() { xddOpenDashPendingList(progress); };
+    return;
+  }
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty">' + escHtml(xddDashPendingEmptyText(progress)) + '</div>';
+    return;
+  }
+  list.innerHTML = shown.map(function(r) {
+    var mark = xddDashPendingStatusMark(r);
+    var dateText = xddDashPendingNormDate(r.submit_date) || '未填日期';
+    return '<button type="button" class="dash-pending-row" data-order-id="' + escHtml(r.id || '') + '">' +
+      '<div class="dash-pending-row-top"><span class="dash-pending-no">' + escHtml(xddDashPendingShortNo(r)) + '</span>' +
+      '<span class="dash-pending-name">' + escHtml(r.name || '（无姓名）') + '</span>' +
+      (mark ? '<span class="dash-pending-status">' + escHtml(mark) + '</span>' : '') +
+      '</div>' +
+      '<div class="dash-pending-meta">项目：' + escHtml(r.project || '（空）') + '</div>' +
+      '<div class="dash-pending-meta">跟进人：' + escHtml(r.followup || '（空）') + ' · 递交 ' + escHtml(dateText) + '</div>' +
+      '</button>';
+  }).join('');
+}
+async function xddFetchDashPendingRows(progress) {
+  var q = xddDashPendingQuery(progress);
+  if (!q) throw xddMakeError(400, null, '未知的待处理分类');
+  var rows = await sbSelectAllStrict('v_customers', q);
+  return xddDashPendingFilter(rows, progress);
+}
+async function xddOpenDashPendingList(progress, opener) {
+  if (!xddSession || !xddRole) { xddShowError('请先登录'); return; }
+  if (!xddDashPendingMeta(progress)) return;
+  var sheet = document.getElementById('dash-pending-sheet');
+  if (!sheet) return;
+  _dashPendingProgress = progress;
+  if (opener) _dashPendingOpener = opener;
+  sheet.hidden = false;
+  sheet.classList.add('open');
+  xddRenderDashPendingList(progress, [], {loading: true});
+  var gen = ++_dashPendingGen;
+  try {
+    var rows = await xddFetchDashPendingRows(progress);
+    if (gen !== _dashPendingGen) return;
+    var expected = xddDashPendingCountFromSummary(_dashSummary, progress);
+    if (expected !== null && rows.length !== expected && typeof loadDashboardStatsFromSupabase === 'function') {
+      await loadDashboardStatsFromSupabase();
+      if (gen !== _dashPendingGen) return;
+      expected = xddDashPendingCountFromSummary(_dashSummary, progress);
+    }
+    if (expected !== null && rows.length !== expected) xddDashPendingSetTileCount(progress, rows.length);
+    xddRenderDashPendingList(progress, rows);
+    var closeBtn = document.getElementById('dash-pending-close');
+    if (closeBtn && closeBtn.focus) try { closeBtn.focus(); } catch (e) {}
+  } catch (e) {
+    if (gen !== _dashPendingGen) return;
+    xddRenderDashPendingList(progress, [], {error: true});
+    xddShowError('加载' + progress + '订单失败：' + xddErrorText(e), {retry: function() { xddOpenDashPendingList(progress); }});
+  }
+}
+function xddReloadDashPendingList() {
+  if (_dashPendingProgress) xddOpenDashPendingList(_dashPendingProgress);
+}
+async function xddOpenDashPendingOrder(id) {
+  if (!id) return;
+  try {
+    var rows = await sbSelect('v_customers', '?id=eq.' + encodeURIComponent(id) + '&limit=1');
+    var row = Array.isArray(rows) ? rows[0] : null;
+    if (!row) { xddShowError('找不到该订单'); return; }
+    var host = document.getElementById('dash-pending-edit-host');
+    if (!host) return;
+    host.innerHTML = '<table><tbody id="dash-pending-edit-tbody"></tbody></table>';
+    var tbody = document.getElementById('dash-pending-edit-tbody');
+    buildAndInsertCustRow(row, tbody);
+    var tr = tbody.querySelector('tr');
+    if (tr) openEditModal(tr);
+  } catch (e) {
+    xddShowError('打开订单失败：' + xddErrorText(e));
+  }
+}
+(function xddBindDashPendingUi() {
+  var grid = document.querySelector('.pending-grid');
+  if (grid) {
+    grid.addEventListener('click', function(e) {
+      var btn = e.target.closest('button.pending-item[data-pending-progress]');
+      if (!btn) return;
+      xddOpenDashPendingList(btn.getAttribute('data-pending-progress'), btn);
+    });
+  }
+  var closeBtn = document.getElementById('dash-pending-close');
+  if (closeBtn) closeBtn.addEventListener('click', xddCloseDashPendingList);
+  var sheet = document.getElementById('dash-pending-sheet');
+  if (sheet) {
+    sheet.addEventListener('click', function(e) {
+      if (e.target === sheet) xddCloseDashPendingList();
+    });
+  }
+  var list = document.getElementById('dash-pending-list');
+  if (list) {
+    list.addEventListener('click', function(e) {
+      var row = e.target.closest('button.dash-pending-row[data-order-id]');
+      if (!row) return;
+      xddOpenDashPendingOrder(row.getAttribute('data-order-id'));
+    });
+  }
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && xddDashPendingSheetOpen()) {
+      var modal = document.getElementById('edit-cust-modal');
+      if (modal && modal.style.display === 'flex') return;
+      xddCloseDashPendingList();
+    }
+  });
+})();
 
 </script>
 </body>

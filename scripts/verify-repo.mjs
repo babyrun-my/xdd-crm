@@ -263,6 +263,10 @@ function checkV2Invariants() {
     'xddCustCellValue',
     'xddLoadDuplicateCheckRows',
     '加载更多',
+    'xddOpenDashPendingList',
+    'xddDashPendingQuery',
+    'dash-pending-sheet',
+    '查看名单',
   ];
   for (const token of required) {
     if (!html.includes(token)) fail(rel + ' missing invariant: ' + token);
@@ -888,6 +892,112 @@ function checkGapHelpers(api) {
   api._canSeeCost = true;
 }
 
+function extractDashPendingHelpers(html) {
+  const start = html.indexOf('// ── XDD DASH PENDING HELPERS BEGIN ──');
+  const end = html.indexOf('// ── XDD DASH PENDING HELPERS END ──');
+  if (start === -1 || end === -1 || end <= start) return null;
+  return html.slice(start, end);
+}
+
+function checkDashPendingHelpers() {
+  const rel = 'xdd-v2-supabase.html';
+  const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const src = extractDashPendingHelpers(html);
+  if (!src) {
+    fail(rel + ' missing dashboard pending helper block');
+    return;
+  }
+  let api;
+  try {
+    api = new Function(src + '\nreturn {xddDashPendingMeta,xddDashPendingMatch,xddDashPendingNormDate,xddDashPendingSort,xddDashPendingFilter,xddDashPendingQuery,xddDashPendingShortNo,xddDashPendingStatusMark,xddDashPendingEmptyText,xddDashPendingCountFromSummary,xddDashPendingListMatchesCount};')();
+  } catch (err) {
+    fail('dashboard pending helpers failed to evaluate: ' + err.message);
+    return;
+  }
+
+  if (!api.xddDashPendingMeta('待递交') || !api.xddDashPendingMeta('待补资料') || !api.xddDashPendingMeta('审批中') || api.xddDashPendingMeta('待付款')) {
+    fail('pending tiles must map only 待递交 / 待补资料 / 审批中');
+  } else pass('pending tiles map to the three homepage counts');
+
+  const rows = [
+    {id: 'a', customer_no: 6064, name: '合成客户甲', project: '东马半年', followup: '员工甲', submit_date: '2026-12-20', status: '未完成', progress: '审批中'},
+    {id: 'b', customer_no: 6001, name: '合成客户乙', project: '东马一年', followup: '员工乙', submit_date: '2026-11-02', status: '已完成', progress: '审批中'},
+    {id: 'c', customer_no: 6100, name: '合成客户丙', project: '西马半年', followup: '员工甲', submit_date: '2026-12-01', status: '未完成', progress: '待递交'},
+    {id: 'd', customer_no: 6101, name: '合成客户丁', project: '西马半年', followup: '员工乙', submit_date: '2026-10-01', status: '已取消', progress: '审批中', deleted_at: '2026-12-01'},
+    {id: 'e', customer_no: 6102, name: '合成客户戊', project: '东马半年', followup: '', submit_date: '', status: '未完成', progress: '审批中'},
+  ];
+  const review = api.xddDashPendingFilter(rows, '审批中');
+  if (review.length !== 3 || review[0].id !== 'b' || review[1].id !== 'a' || review[2].id !== 'e') {
+    fail('审批中 list must keep completed rows, drop deleted rows, and sort oldest submit date first: ' + JSON.stringify(review.map(r => r.id)));
+  } else pass('pending list keeps non-未完成 rows and sorts oldest submit date first');
+
+  if (api.xddDashPendingFilter(rows, '待补资料').length !== 0) fail('empty pending bucket must stay empty');
+  else pass('empty pending bucket stays empty');
+
+  if (api.xddDashPendingStatusMark(rows[0]) !== '' || api.xddDashPendingStatusMark(rows[1]) !== '已完成' || api.xddDashPendingStatusMark({status: '已取消'}) !== '已取消') {
+    fail('rows whose status is not 未完成 must be marked');
+  } else pass('rows whose status is not 未完成 are marked');
+
+  if (api.xddDashPendingShortNo({customer_no: 6064}) !== '#6064') fail('short order number must look like #6064');
+  else pass('short order number looks like #6064');
+
+  if (api.xddDashPendingEmptyText('待补资料') !== '当前没有待补资料订单') fail('empty state text must be Simplified Chinese');
+  else pass('empty state text is Simplified Chinese');
+
+  const q = api.xddDashPendingQuery('审批中');
+  if (q.indexOf('deleted_at=is.null') === -1 || q.indexOf('progress=eq.') === -1 || q.indexOf('status=eq.') !== -1) {
+    fail('pending list query must match deleted_at IS NULL and progress, regardless of status: ' + q);
+  } else pass('pending list query matches progress across all statuses');
+  if (/[?&](name|passport)=/i.test(q) || /passport|cost|price|pass_to|profit/i.test(q.split('select=')[1] || '')) {
+    fail('pending list query must not put names or passports in filters, and must not select cost, price, profit, Pass To, or passport: ' + q);
+  } else pass('pending list query keeps names and passports out of filters and omits money columns');
+
+  const summary = {pending_submit: 1, pending_docs: 0, pending_review: 3};
+  if (!api.xddDashPendingListMatchesCount(rows, summary, '审批中') || api.xddDashPendingListMatchesCount(rows, {pending_review: 2}, '审批中')) {
+    fail('list length must be comparable to the tile count');
+  } else pass('list length is compared with the tile count');
+
+  const tileCount = (html.match(/<button type="button" class="pending-item"/g) || []).length;
+  if (tileCount !== 3) fail('the three pending tiles must be buttons, found ' + tileCount);
+  else pass('the three pending tiles are buttons');
+  if (html.indexOf('aria-label="查看待递交订单名单"') === -1 || html.indexOf('aria-label="查看待补资料订单名单"') === -1 || html.indexOf('aria-label="查看审批中订单名单"') === -1) {
+    fail('pending tiles must expose keyboard-accessible labels');
+  } else pass('pending tiles expose keyboard-accessible labels');
+
+  const renderFn = extractNamedFunction(html, 'xddRenderDashPendingList');
+  if (!renderFn || renderFn.indexOf('escHtml') === -1) fail('pending list renderer must escape user data');
+  else pass('pending list renderer escapes user data');
+  if (!renderFn || /cost|profit|pass_to|price|passport/i.test(renderFn)) {
+    fail('pending list renderer must not show cost, profit, Pass To, price, or passport');
+  } else pass('pending list renderer hides cost, profit, Pass To, price, and passport');
+  if (!renderFn || renderFn.indexOf('xddDashPendingStatusMark') === -1 || renderFn.indexOf('xddDashPendingEmptyText') === -1) {
+    fail('pending list renderer must mark non-未完成 rows and show an empty state');
+  } else pass('pending list renderer marks non-未完成 rows and shows an empty state');
+
+  const fetchFn = extractNamedFunction(html, 'xddFetchDashPendingRows');
+  const openFn = extractNamedFunction(html, 'xddOpenDashPendingList');
+  if (!fetchFn || fetchFn.indexOf('sbSelectAllStrict') === -1 || fetchFn.indexOf('xddDashPendingQuery') === -1) {
+    fail('pending list must fetch matching orders on demand');
+  } else pass('pending list fetches matching orders on demand');
+  if (!openFn || openFn.indexOf('_dashPendingSource') === -1 && html.indexOf('_dashPendingSource') === -1) {
+    fail('pending list must stay consistent with the dashboard count source');
+  } else pass('pending list tracks the dashboard count source');
+  if (html.indexOf("_dashPendingSource = 'rpc'") === -1 || html.indexOf("_dashPendingSource = 'fallback'") === -1) {
+    fail('dashboard load must record whether counts came from RPC or fallback');
+  } else pass('dashboard load records RPC and fallback count sources');
+  if (!openFn || openFn.indexOf('xddRenderDashPendingList(progress, [], {loading: true})') === -1 || openFn.indexOf('{error: true}') === -1) {
+    fail('pending list must handle loading and errors');
+  } else pass('pending list handles loading and errors');
+
+  const openOrderFn = extractNamedFunction(html, 'xddOpenDashPendingOrder');
+  if (!openOrderFn || openOrderFn.indexOf('openEditModal') === -1 || openOrderFn.indexOf('buildAndInsertCustRow') === -1) {
+    fail('tapping a pending row must open the existing order edit flow');
+  } else pass('tapping a pending row opens the existing order edit flow');
+  if (html.indexOf("sbSelect('v_customers', '?id=eq.' + encodeURIComponent(id)") === -1) {
+    fail('opening an order must look up by id, not by customer name or passport');
+  } else pass('opening an order looks up by id');
+}
+
 function main() {
   const major = Number(process.versions.node.split('.')[0]);
   if (!Number.isFinite(major) || major < 20) {
@@ -902,6 +1012,7 @@ function main() {
   checkV2Invariants();
   checkContributionHelpers();
   checkWave11aHelpers();
+  checkDashPendingHelpers();
 
   console.log('');
   console.log(passes.length + ' passed, ' + failures.length + ' failed');

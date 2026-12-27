@@ -17,7 +17,10 @@ const app = express();
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 app.use((req, res, next) => {
   if (req.path === '/health') return next();
-  const [u, p] = Buffer.from((req.headers.authorization || '').replace(/^Basic /, ''), 'base64').toString().split(':');
+  const decoded = Buffer.from((req.headers.authorization || '').replace(/^Basic /, ''), 'base64').toString();
+  const colon = decoded.indexOf(':');
+  const u = colon === -1 ? decoded : decoded.slice(0, colon);
+  const p = colon === -1 ? '' : decoded.slice(colon + 1);
   if (u && p && same(u, DASH_USER) && same(p, DASH_PASS)) return next();
   res.set('WWW-Authenticate', 'Basic realm="Boss dashboard"').status(401).send('Login required');
 });

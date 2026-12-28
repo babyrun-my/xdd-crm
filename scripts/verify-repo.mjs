@@ -1167,6 +1167,10 @@ function checkStaffSelfIntakeRole() {
     'xdd-self-intake-hide',
     'xdd-role-staff_self_intake',
     'xddFillSelfIntakeCustChrome',
+    'xddSelfIntakeStatsFromRows',
+    'xddSelfIntakeLoadedRows',
+    '内部录单',
+    '内部员工快速录入客户资料',
     "XDD_LOGIN_ROLES = ['admin', 'staff', 'assistant_service', 'staff_self_intake']",
   ];
   for (const token of required) {
@@ -1311,6 +1315,37 @@ function checkStaffSelfIntakeRole() {
   if (html.indexOf("loadDashboardStatsFromSupabase") === -1 || html.indexOf("if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return;") === -1) {
     fail('staff_self_intake must skip dashboard summary RPC');
   } else pass('staff_self_intake skips dashboard summary RPC');
+
+  const fillFn = extractNamedFunction(html, 'xddFillSelfIntakeCustChrome');
+  const statsFn = extractNamedFunction(html, 'xddSelfIntakeStatsFromRows');
+  const monthFn = extractNamedFunction(html, 'xddSelfIntakeMonthKey');
+  if (!fillFn || fillFn.indexOf('xddApplySelfIntakeCustStats(xddSelfIntakeLoadedRows())') === -1 || fillFn.indexOf('xddWithTimeout') === -1) {
+    fail('staff_self_intake cards must fill from loaded rows before a timed index refresh');
+  } else pass('staff_self_intake cards fill from loaded rows before a timed index refresh');
+  if (!statsFn || !monthFn) {
+    fail('could not extract staff_self_intake stats helpers');
+  } else {
+    try {
+      const statsApi = new Function(monthFn + '\n' + statsFn + '\nreturn {xddSelfIntakeStatsFromRows: xddSelfIntakeStatsFromRows};')();
+      const stats = statsApi.xddSelfIntakeStatsFromRows([
+        {status: '未完成', submit_date: '2026-12-20'},
+        {status: '已完成', submit_date: '2026/12/21'},
+        {status: '已取消', submit_date: '2026-11-02'},
+        {status: '未完成', submit_date: '2026-12-01', deleted_at: '2026-12-02'},
+      ], '2026-12');
+      if (stats.total !== 3 || stats.incomplete !== 1 || stats.complete !== 1 || stats.monthNew !== 2) {
+        fail('staff_self_intake stats from loaded rows are wrong: ' + JSON.stringify(stats));
+      } else pass('staff_self_intake stats count loaded rows and current-month orders');
+      if (JSON.stringify(stats.months) !== JSON.stringify(['2026-12', '2026-11'])) {
+        fail('staff_self_intake month filter keys are wrong: ' + JSON.stringify(stats.months));
+      } else pass('staff_self_intake month filter accepts slash and dash dates');
+    } catch (err) {
+      fail('staff_self_intake stats helpers failed to evaluate: ' + err.message);
+    }
+  }
+  if (html.indexOf('id="add-page-badge"') === -1 || html.indexOf('id="add-page-sub"') === -1) {
+    fail('add-customer badge and subtitle need ids so staff_self_intake can relabel them');
+  } else pass('add-customer badge and subtitle can be relabeled for staff_self_intake');
 }
 
 function main() {

@@ -1476,9 +1476,9 @@
       <div class="page-header">
         <div class="page-title-row">
           <span class="page-title">新增客户</span>
-          <span class="page-badge">代理专用</span>
+          <span class="page-badge" id="add-page-badge">代理专用</span>
         </div>
-        <div class="page-sub">代理简化版，快速录入客户资料</div>
+        <div class="page-sub" id="add-page-sub">代理简化版，快速录入客户资料</div>
       </div>
 
       <div class="form-wrap">
@@ -7004,49 +7004,86 @@ function xddApplySelfIntakeChrome() {
   });
   var addTitle = document.querySelector('#page-addcustomer .page-title');
   if (addTitle) addTitle.textContent = '新增客户';
+  var addBadge = document.getElementById('add-page-badge');
+  var addSub = document.getElementById('add-page-sub');
+  if (addBadge) addBadge.textContent = on ? '内部录单' : '代理专用';
+  if (addSub) addSub.textContent = on ? '内部员工快速录入客户资料' : '代理简化版，快速录入客户资料';
+}
+function xddSelfIntakeMonthKey(v) {
+  var s = String(v || '').trim().replace(/\//g, '-');
+  var m = /^(\d{4}-\d{2})/.exec(s);
+  return m ? m[1] : '';
+}
+function xddSelfIntakeStatsFromRows(rows, ym) {
+  rows = Array.isArray(rows) ? rows.filter(function(r) { return r && !r.deleted_at; }) : [];
+  var incomplete = 0, complete = 0, monthNew = 0, months = [];
+  rows.forEach(function(r) {
+    if (r.status === '已完成') complete++;
+    else if (r.status !== '已取消') incomplete++;
+    var key = xddSelfIntakeMonthKey(r.submit_date);
+    if (ym && key === ym) monthNew++;
+    if (key && months.indexOf(key) === -1) months.push(key);
+  });
+  months.sort().reverse();
+  return {total: rows.length, incomplete: incomplete, complete: complete, monthNew: monthNew, months: months};
+}
+function xddSelfIntakeLoadedRows() {
+  if (typeof xddAlreadyLoadedOrderRows === 'function') {
+    var loaded = xddAlreadyLoadedOrderRows();
+    if (loaded && loaded.length) return loaded;
+  }
+  var rows = [];
+  document.querySelectorAll('#cust-tbody tr[data-sb-id]').forEach(function(tr) {
+    var o = tr._xddOrig || {};
+    rows.push({
+      id: tr.dataset.sbId || '',
+      status: o.status || '',
+      progress: o.progress || '',
+      submit_date: o.submit_date || '',
+      deleted_at: null
+    });
+  });
+  return rows;
+}
+function xddApplySelfIntakeCustStats(rows) {
+  var ym = (typeof xddYmMYT === 'function') ? xddYmMYT() : '';
+  var stats = xddSelfIntakeStatsFromRows(rows, ym);
+  var total = stats.total;
+  if (!total && typeof _custTotalCount === 'number' && _custTotalCount > 0) total = _custTotalCount;
+  if (typeof xddSetCount === 'function') {
+    xddSetCount('cust-total', total);
+    xddSetCount('cust-incomplete', stats.incomplete);
+    xddSetCount('cust-complete', stats.complete);
+    xddSetCount('cust-month-new', stats.monthNew);
+  } else {
+    safeSetText('cust-total', String(total));
+    safeSetText('cust-incomplete', String(stats.incomplete));
+    safeSetText('cust-complete', String(stats.complete));
+    safeSetText('cust-month-new', String(stats.monthNew));
+  }
+  if (typeof xddSetCustCardSub === 'function') {
+    xddSetCustCardSub('cust-total-sub', total || 0, '我的订单');
+    xddSetCustCardSub('cust-incomplete-sub', stats.incomplete || 0, '跟进中');
+    xddSetCustCardSub('cust-complete-sub', stats.complete || 0, '已完成办理');
+    xddSetCustCardSub('cust-month-new-sub', stats.monthNew || 0, '本月新增');
+  } else {
+    safeSetText('cust-total-sub', '我的订单');
+    safeSetText('cust-incomplete-sub', '跟进中');
+    safeSetText('cust-complete-sub', '已完成办理');
+    safeSetText('cust-month-new-sub', '本月新增');
+  }
+  if (typeof xddFillMonthFilter === 'function') xddFillMonthFilter(stats.months);
+  return stats;
 }
 async function xddFillSelfIntakeCustChrome() {
   if (!(typeof xddIsSelfIntake === 'function' && xddIsSelfIntake())) return;
-  var rows = [];
+  // 先用当前页已加载的订单填卡片，避免搜索索引挂起时一直停在 0 / 加载中。
+  xddApplySelfIntakeCustStats(xddSelfIntakeLoadedRows());
+  if (typeof xddCustIdxGet !== 'function') return;
   try {
-    rows = (typeof xddCustIdxGet === 'function')
-      ? await xddCustIdxGet(['deleted_at=is.null', 'order=customer_no.desc,id.desc'], {})
-      : [];
-  } catch (e) { rows = []; }
-  rows = Array.isArray(rows) ? rows.filter(function(r) { return r && !r.deleted_at; }) : [];
-  if (!rows.length) {
-    document.querySelectorAll('#cust-tbody tr[data-sb-id]').forEach(function(tr) {
-      var o = tr._xddOrig || {};
-      rows.push({status: o.status, progress: o.progress, submit_date: o.submit_date, deleted_at: null});
-    });
-  }
-  try {
-    var total = rows.length;
-    var incomplete = 0, complete = 0, monthNew = 0;
-    var ym = (typeof xddYmMYT === 'function') ? xddYmMYT() : '';
-    var months = [];
-    rows.forEach(function(r) {
-      if (r.status === '已完成') complete++;
-      else if (r.status !== '已取消') incomplete++;
-      var sd = String(r.submit_date || '');
-      if (ym && sd.indexOf(ym) === 0) monthNew++;
-      var m = /^(\d{4}-\d{2})/.exec(sd);
-      if (m && months.indexOf(m[1]) === -1) months.push(m[1]);
-    });
-    months.sort().reverse();
-    if (typeof xddSetCount === 'function') {
-      xddSetCount('cust-total', total);
-      xddSetCount('cust-incomplete', incomplete);
-      xddSetCount('cust-complete', complete);
-      xddSetCount('cust-month-new', monthNew);
-    }
-    if (typeof xddSetCustCardSub === 'function') {
-      xddSetCustCardSub('cust-total-sub', total, '我的订单');
-      xddSetCustCardSub('cust-incomplete-sub', incomplete, '跟进中');
-      xddSetCustCardSub('cust-complete-sub', complete, '已完成办理');
-      xddSetCustCardSub('cust-month-new-sub', monthNew, '本月新增');
-    }
-    if (typeof xddFillMonthFilter === 'function') xddFillMonthFilter(months);
+    var idxPromise = xddCustIdxGet(['deleted_at=is.null', 'order=customer_no.desc,id.desc'], {});
+    var rows = (typeof xddWithTimeout === 'function') ? await xddWithTimeout(idxPromise, 2500) : await idxPromise;
+    if (Array.isArray(rows) && rows.length) xddApplySelfIntakeCustStats(rows);
   } catch (e) {}
 }
 function xddApplyRoleUI() {

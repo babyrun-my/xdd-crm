@@ -1476,9 +1476,9 @@
       <div class="page-header">
         <div class="page-title-row">
           <span class="page-title">新增客户</span>
-          <span class="page-badge">代理专用</span>
+          <span class="page-badge" id="add-page-badge">代理专用</span>
         </div>
-        <div class="page-sub">代理简化版，快速录入客户资料</div>
+        <div class="page-sub" id="add-page-sub">代理简化版，快速录入客户资料</div>
       </div>
 
       <div class="form-wrap">
@@ -4321,10 +4321,11 @@ function xddCustIdxSelectCols() {
 var xddCustIdxCacheClear, xddCustIdxGet, xddCustIdxMarkDupCheck, xddCustIdxClearAge, xddCustIdxRenderAge;
 (function() {
   var store = new Map();
+  var inflight = new Map();     // staff_self_intake：相同索引键的并发读取共用一次请求
   var gen = 0;                  // [r2 C2] 每次清空缓存 +1；加载期间 gen 变化 ⇒ 结果不写回缓存
   var dupCheckBypass = false;   // 搜索框获得焦点（开单前查重的入口）后的下一次索引读取绕过缓存
   var age = {at: null};
-  xddCustIdxCacheClear = function() { store.clear(); gen++; };
+  xddCustIdxCacheClear = function() { store.clear(); inflight.clear(); gen++; };
   function key(parts) {
     var uid = (xddSession && xddSession.user && xddSession.user.id) || (xddRole && xddRole.user_id) || '';
     var role = (xddRole && xddRole.role) || '';
@@ -4368,16 +4369,23 @@ var xddCustIdxCacheClear, xddCustIdxGet, xddCustIdxMarkDupCheck, xddCustIdxClear
     var k = key(base);
     var dup = dupCheckBypass; dupCheckBypass = false;
     var bypass = !!(opts && opts.bypassCache) || dup || looksLikeDocNo(opts && opts.keyword);
+    var shareInflight = typeof xddIsSelfIntake === 'function' && xddIsSelfIntake();
     if (!bypass) {
       var e = getFresh(k);
       if (e) { setAge(e.at); return e.rows; }
+      if (shareInflight && inflight.has(k)) return inflight.get(k);
     }
     var g0 = gen;
     var startedAt = Date.now();
-    var rows = await loadWithRetry(base);
-    if (gen === g0) store.set(k, {rows: rows, at: startedAt});   // [r2 C2] 加载途中被清空过 ⇒ 不写回旧快照
-    setAge(startedAt);                                          // [r2] 数据时间 = 开始加载的时间
-    return rows;
+    var pending = (async function() {
+      var rows = await loadWithRetry(base);
+      if (gen === g0) store.set(k, {rows: rows, at: startedAt});   // [r2 C2] 加载途中被清空过 ⇒ 不写回旧快照
+      setAge(startedAt);                                          // [r2] 数据时间 = 开始加载的时间
+      return rows;
+    })();
+    if (shareInflight && !bypass) inflight.set(k, pending);
+    try { return await pending; }
+    finally { if (inflight.get(k) === pending) inflight.delete(k); }
   };
 })();
 function xddCustIdxMarkMismatch(err) { err.xddIdxCountMismatch = true; return err; }
@@ -4434,7 +4442,32 @@ async function xddCustIdxFetchSegment(base, seg) {
   if (total !== rows.length) throw xddCustIdxMarkMismatch(xddMakeError(500, null, '搜索索引分段未完整加载（' + rows.length + '/' + total + '），已中止'));
   return rows;
 }
+async function xddCustIdxLoadPaged(base) {
+  // staff_self_intake 可见行很少，但每条 v_customers 请求都慢：一次分页拉齐，并用 exact count 核对完整。
+  var all = [], offset = 0, total = null;
+  for (var page = 0; page < SB_MAX_PAGES; page++) {
+    var parts = ['select=' + xddCustIdxSelectCols()].concat(base || []);
+    var hdr = page === 0 ? {'Prefer': 'count=exact'} : {};
+    var r = await sbFetch('/rest/v1/v_customers?' + parts.join('&') + '&limit=' + SB_PAGE_SIZE + '&offset=' + offset, {headers: hdr});
+    if (page === 0) {
+      var cr = r.headers.get('content-range');
+      if (cr && cr.indexOf('/') !== -1 && cr.split('/')[1] !== '*') total = parseInt(cr.split('/')[1], 10);
+      if (total === null || isNaN(total)) throw xddMakeError(500, null, '搜索索引缺少总数，无法确认完整，已中止');
+    }
+    var batch = await xddReadJson(r);
+    if (!Array.isArray(batch)) throw xddMakeError(500, null, '搜索索引返回格式异常，已中止');
+    if (!batch.length) break;
+    all = all.concat(batch);
+    offset += batch.length;
+    if (all.length >= total || batch.length < SB_PAGE_SIZE) break;
+  }
+  if (page >= SB_MAX_PAGES) throw xddMakeError(500, null, '分页超过安全上限（' + SB_MAX_PAGES + ' 页），已中止');
+  if (all.length !== total) throw xddCustIdxMarkMismatch(xddMakeError(500, null, '搜索索引未完整加载（' + all.length + '/' + total + '），已中止'));
+  all.sort(xddCustIdxCompare);
+  return all;
+}
 async function xddCustIdxLoadFresh(base) {
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return xddCustIdxLoadPaged(base);
   // [r2] 1) 一个请求同时取最大编号与当前筛选下的总行数（select=customer_no + limit=1 + count=exact）；
   // base 已含 order=customer_no.desc,id.desc，不再重复加 order。
   var head = await sbFetch('/rest/v1/v_customers?' + ['select=customer_no', 'limit=1'].concat(base).join('&'), {headers: {'Prefer': 'count=exact'}});
@@ -7004,50 +7037,105 @@ function xddApplySelfIntakeChrome() {
   });
   var addTitle = document.querySelector('#page-addcustomer .page-title');
   if (addTitle) addTitle.textContent = '新增客户';
+  var addBadge = document.getElementById('add-page-badge');
+  var addSub = document.getElementById('add-page-sub');
+  if (addBadge) addBadge.textContent = on ? '内部录单' : '代理专用';
+  if (addSub) addSub.textContent = on ? '内部员工快速录入客户资料' : '代理简化版，快速录入客户资料';
 }
+function xddSelfIntakeMonthKey(v) {
+  var s = String(v || '').trim().replace(/\//g, '-');
+  var m = /^(\d{4}-\d{2})/.exec(s);
+  return m ? m[1] : '';
+}
+function xddSelfIntakeStatsFromRows(rows, ym) {
+  rows = Array.isArray(rows) ? rows.filter(function(r) { return r && !r.deleted_at; }) : [];
+  var incomplete = 0, complete = 0, monthNew = 0, months = [];
+  rows.forEach(function(r) {
+    if (r.status === '已完成') complete++;
+    else if (r.status !== '已取消') incomplete++;
+    var key = xddSelfIntakeMonthKey(r.submit_date);
+    if (ym && key === ym) monthNew++;
+    if (key && months.indexOf(key) === -1) months.push(key);
+  });
+  months.sort().reverse();
+  return {total: rows.length, incomplete: incomplete, complete: complete, monthNew: monthNew, months: months};
+}
+function xddSelfIntakeLoadedRows() {
+  if (typeof xddAlreadyLoadedOrderRows === 'function') {
+    var loaded = xddAlreadyLoadedOrderRows();
+    if (loaded && loaded.length) return loaded;
+  }
+  var rows = [];
+  document.querySelectorAll('#cust-tbody tr[data-sb-id]').forEach(function(tr) {
+    var o = tr._xddOrig || {};
+    rows.push({
+      id: tr.dataset.sbId || '',
+      status: o.status || '',
+      progress: o.progress || '',
+      submit_date: o.submit_date || '',
+      deleted_at: null
+    });
+  });
+  return rows;
+}
+function xddApplySelfIntakeCustStats(rows) {
+  var ym = (typeof xddYmMYT === 'function') ? xddYmMYT() : '';
+  var stats = xddSelfIntakeStatsFromRows(rows, ym);
+  var total = stats.total;
+  if (!total && typeof _custTotalCount === 'number' && _custTotalCount > 0) total = _custTotalCount;
+  if (typeof xddSetCount === 'function') {
+    xddSetCount('cust-total', total);
+    xddSetCount('cust-incomplete', stats.incomplete);
+    xddSetCount('cust-complete', stats.complete);
+    xddSetCount('cust-month-new', stats.monthNew);
+  } else {
+    safeSetText('cust-total', String(total));
+    safeSetText('cust-incomplete', String(stats.incomplete));
+    safeSetText('cust-complete', String(stats.complete));
+    safeSetText('cust-month-new', String(stats.monthNew));
+  }
+  if (typeof xddSetCustCardSub === 'function') {
+    xddSetCustCardSub('cust-total-sub', total || 0, '我的订单');
+    xddSetCustCardSub('cust-incomplete-sub', stats.incomplete || 0, '跟进中');
+    xddSetCustCardSub('cust-complete-sub', stats.complete || 0, '已完成办理');
+    xddSetCustCardSub('cust-month-new-sub', stats.monthNew || 0, '本月新增');
+  } else {
+    safeSetText('cust-total-sub', '我的订单');
+    safeSetText('cust-incomplete-sub', '跟进中');
+    safeSetText('cust-complete-sub', '已完成办理');
+    safeSetText('cust-month-new-sub', '本月新增');
+  }
+  if (typeof xddFillMonthFilter === 'function') xddFillMonthFilter(stats.months);
+  return stats;
+}
+function xddSelfIntakeViewIsUnfiltered() {
+  if (_custFilterMonth || _custFilterProject) return false;
+  if (_custFilterStatus && _custFilterStatus !== '全部') return false;
+  if (typeof xddCustKeywordEsc === 'function' && xddCustKeywordEsc()) return false;
+  return true;
+}
+function xddSelfIntakeLoadedSetIsComplete() {
+  if (!xddSelfIntakeViewIsUnfiltered()) return false;
+  var loaded = xddSelfIntakeLoadedRows();
+  var total = (typeof _custTotalCount === 'number') ? _custTotalCount : -1;
+  if (total < 0) return false;
+  return loaded.length === total;
+}
+var _xddSelfIntakeChromeInflight = null;
 async function xddFillSelfIntakeCustChrome() {
   if (!(typeof xddIsSelfIntake === 'function' && xddIsSelfIntake())) return;
-  var rows = [];
-  try {
-    rows = (typeof xddCustIdxGet === 'function')
-      ? await xddCustIdxGet(['deleted_at=is.null', 'order=customer_no.desc,id.desc'], {})
-      : [];
-  } catch (e) { rows = []; }
-  rows = Array.isArray(rows) ? rows.filter(function(r) { return r && !r.deleted_at; }) : [];
-  if (!rows.length) {
-    document.querySelectorAll('#cust-tbody tr[data-sb-id]').forEach(function(tr) {
-      var o = tr._xddOrig || {};
-      rows.push({status: o.status, progress: o.progress, submit_date: o.submit_date, deleted_at: null});
-    });
-  }
-  try {
-    var total = rows.length;
-    var incomplete = 0, complete = 0, monthNew = 0;
-    var ym = (typeof xddYmMYT === 'function') ? xddYmMYT() : '';
-    var months = [];
-    rows.forEach(function(r) {
-      if (r.status === '已完成') complete++;
-      else if (r.status !== '已取消') incomplete++;
-      var sd = String(r.submit_date || '');
-      if (ym && sd.indexOf(ym) === 0) monthNew++;
-      var m = /^(\d{4}-\d{2})/.exec(sd);
-      if (m && months.indexOf(m[1]) === -1) months.push(m[1]);
-    });
-    months.sort().reverse();
-    if (typeof xddSetCount === 'function') {
-      xddSetCount('cust-total', total);
-      xddSetCount('cust-incomplete', incomplete);
-      xddSetCount('cust-complete', complete);
-      xddSetCount('cust-month-new', monthNew);
-    }
-    if (typeof xddSetCustCardSub === 'function') {
-      xddSetCustCardSub('cust-total-sub', total, '我的订单');
-      xddSetCustCardSub('cust-incomplete-sub', incomplete, '跟进中');
-      xddSetCustCardSub('cust-complete-sub', complete, '已完成办理');
-      xddSetCustCardSub('cust-month-new-sub', monthNew, '本月新增');
-    }
-    if (typeof xddFillMonthFilter === 'function') xddFillMonthFilter(months);
-  } catch (e) {}
+  if (_xddSelfIntakeChromeInflight) return _xddSelfIntakeChromeInflight;
+  _xddSelfIntakeChromeInflight = (async function() {
+    // 只有当前列表就是未筛选的完整集合时，才用已加载行立刻上屏；筛选页不得改写总览数字。
+    if (xddSelfIntakeLoadedSetIsComplete()) xddApplySelfIntakeCustStats(xddSelfIntakeLoadedRows());
+    if (typeof xddCustIdxGet !== 'function') return;
+    try {
+      var rows = await xddCustIdxGet(['deleted_at=is.null', 'order=customer_no.desc,id.desc'], {});
+      if (Array.isArray(rows)) xddApplySelfIntakeCustStats(rows);
+    } catch (e) {}
+  })();
+  try { return await _xddSelfIntakeChromeInflight; }
+  finally { _xddSelfIntakeChromeInflight = null; }
 }
 function xddApplyRoleUI() {
   var b = document.body;

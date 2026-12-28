@@ -1319,9 +1319,20 @@ function checkStaffSelfIntakeRole() {
   const fillFn = extractNamedFunction(html, 'xddFillSelfIntakeCustChrome');
   const statsFn = extractNamedFunction(html, 'xddSelfIntakeStatsFromRows');
   const monthFn = extractNamedFunction(html, 'xddSelfIntakeMonthKey');
-  if (!fillFn || fillFn.indexOf('xddApplySelfIntakeCustStats(xddSelfIntakeLoadedRows())') === -1 || fillFn.indexOf('xddWithTimeout') === -1) {
-    fail('staff_self_intake cards must fill from loaded rows before a timed index refresh');
-  } else pass('staff_self_intake cards fill from loaded rows before a timed index refresh');
+  const pagedFn = extractNamedFunction(html, 'xddCustIdxLoadPaged');
+  const loadFn = extractNamedFunction(html, 'xddCustIdxLoadFresh');
+  if (!fillFn || fillFn.indexOf('xddSelfIntakeLoadedSetIsComplete') === -1 || fillFn.indexOf('_xddSelfIntakeChromeInflight') === -1 || fillFn.indexOf('xddWithTimeout') !== -1) {
+    fail('staff_self_intake cards must share one fill, paint only a complete unfiltered set, and wait for the index');
+  } else pass('staff_self_intake cards share one fill and wait for the unfiltered index');
+  if (!pagedFn || pagedFn.indexOf('xddCustIdxSelectCols') === -1 || pagedFn.indexOf('count=exact') === -1 || pagedFn.indexOf('all.length !== total') === -1) {
+    fail('staff_self_intake index must page v_customers and verify the exact count');
+  } else pass('staff_self_intake index pages v_customers and verifies the exact count');
+  if (!loadFn || loadFn.indexOf('xddIsSelfIntake') === -1 || loadFn.indexOf('xddCustIdxLoadPaged') === -1 || loadFn.indexOf('xddCustIdxSegments') === -1) {
+    fail('staff_self_intake must use the paged index while other roles keep the segmented path');
+  } else pass('staff_self_intake uses the paged index and other roles keep segments');
+  if (html.indexOf('shareInflight && inflight.has(k)') === -1) {
+    fail('staff_self_intake identical index loads must share one in-flight request');
+  } else pass('staff_self_intake identical index loads share one in-flight request');
   if (!statsFn || !monthFn) {
     fail('could not extract staff_self_intake stats helpers');
   } else {

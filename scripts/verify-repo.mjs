@@ -1154,6 +1154,165 @@ function checkSalesReportHelpers() {
   } else pass('pending order list from main stays in place');
 }
 
+function checkStaffSelfIntakeRole() {
+  const rel = 'xdd-v2-supabase.html';
+  const html = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  const required = [
+    'staff_self_intake',
+    'XDD_SELF_INTAKE_ALLOWED',
+    'xddIsSelfIntake',
+    'xddLandingPage',
+    '录单员工',
+    '我的订单',
+    'xdd-self-intake-hide',
+    'xdd-role-staff_self_intake',
+    'xddFillSelfIntakeCustChrome',
+    "XDD_LOGIN_ROLES = ['admin', 'staff', 'assistant_service', 'staff_self_intake']",
+  ];
+  for (const token of required) {
+    if (!html.includes(token)) fail(rel + ' missing staff_self_intake invariant: ' + token);
+    else pass(rel + ' contains ' + token);
+  }
+  if (html.includes('frontend-contract') || /@[a-z0-9.-]+\.internal/i.test(html)) {
+    fail(rel + ' must not contain the contract filename or internal account emails');
+  } else pass(rel + ' does not embed the contract filename or internal account emails');
+
+  const names = [
+    'xddMakeError',
+    'xddErrorText',
+    'xddIsAdmin',
+    'xddIsOwner',
+    'xddIsSelfIntake',
+    'xddCanSeeCost',
+    'xddCanExport',
+    'xddCanDelete',
+    'xddCanFinance',
+    'xddRoleLabel',
+    'xddPageAllowed',
+    'xddLandingPage',
+    'xddFilterCustomerUpdate',
+    'xddLifecycleUnpaid',
+    'xddLifecycleCurrency',
+    'xddLifecycleCompleteBlockReason',
+  ];
+  const parts = [];
+  for (const name of names) {
+    const fn = extractNamedFunction(html, name);
+    if (!fn) {
+      fail('could not extract function ' + name + ' from ' + rel);
+      return;
+    }
+    parts.push(fn);
+  }
+  const constNeedles = [
+    "const XDD_STAFF_LOCKED = ['price', 'extra_fee', 'deposit', 'cost_type', 'cost', 'share_profit'];",
+    "const XDD_ASSIST_ALLOWED = ['progress', 'status', 'note'];",
+    "const XDD_SELF_INTAKE_ALLOWED = ['progress', 'note', 'remark'];",
+    "const XDD_SYSTEM_COLS = ['id', 'created_by', 'updated_by', 'updated_at', 'created_at', 'customer_no', 'deleted_at', 'deleted_by', 'delete_reason'];",
+  ];
+  for (const line of constNeedles) {
+    if (!html.includes(line)) {
+      fail(rel + ' missing role constant: ' + line);
+      return;
+    }
+  }
+
+  let api;
+  try {
+    api = new Function(
+      constNeedles.join('\n') +
+      '\nvar xddRole = null;\n' +
+      'function calcPending(price, extra, deposit) { return (parseFloat(price) || 0) + (parseFloat(extra) || 0) - (parseFloat(deposit) || 0); }\n' +
+      parts.join('\n') +
+      '\nreturn {setRole: function(r) { xddRole = r; }, xddErrorText: xddErrorText, xddIsAdmin: xddIsAdmin, xddIsSelfIntake: xddIsSelfIntake, xddCanSeeCost: xddCanSeeCost, xddCanExport: xddCanExport, xddCanDelete: xddCanDelete, xddCanFinance: xddCanFinance, xddRoleLabel: xddRoleLabel, xddPageAllowed: xddPageAllowed, xddLandingPage: xddLandingPage, xddFilterCustomerUpdate: xddFilterCustomerUpdate, xddLifecycleCompleteBlockReason: xddLifecycleCompleteBlockReason};'
+    )();
+  } catch (err) {
+    fail('staff_self_intake helpers failed to evaluate: ' + err.message);
+    return;
+  }
+
+  const roles = {
+    admin: {role: 'admin', display_name: '管理员', is_owner: false},
+    owner: {role: 'admin', display_name: '老板', is_owner: true},
+    staff: {role: 'staff', display_name: '员工甲', is_owner: false},
+    assistant: {role: 'assistant_service', display_name: '助理', is_owner: false},
+    intake: {role: 'staff_self_intake', display_name: '录单甲', is_owner: false},
+  };
+
+  api.setRole(roles.intake);
+  if (!api.xddIsSelfIntake() || api.xddIsAdmin() || api.xddCanSeeCost() || api.xddCanExport() || api.xddCanDelete() || api.xddCanFinance()) {
+    fail('staff_self_intake must hide cost, export, delete, and finance');
+  } else pass('staff_self_intake hides cost, export, delete, and finance');
+  if (api.xddRoleLabel() !== '录单员工') fail('staff_self_intake label must be 录单员工');
+  else pass('staff_self_intake label is 录单员工');
+  if (api.xddLandingPage() !== 'addcustomer') fail('staff_self_intake must land on addcustomer');
+  else pass('staff_self_intake lands on 新增客户');
+  const intakePages = ['dashboard', 'customers', 'addcustomer', 'gaps', 'projects', 'finance', 'contribution', 'workorder', 'archive', 'claim'];
+  const intakeAllowed = intakePages.filter(function(id) { return api.xddPageAllowed(id); });
+  if (JSON.stringify(intakeAllowed) !== JSON.stringify(['customers', 'addcustomer'])) {
+    fail('staff_self_intake pages must be only customers and addcustomer, got ' + JSON.stringify(intakeAllowed));
+  } else pass('staff_self_intake can open only 我的订单 and 新增客户');
+
+  const intakeFilter = api.xddFilterCustomerUpdate({progress: '待补资料', remark: '跟进中', note: '电话已打', status: '已完成', pass_to: '上家', price: 100, followup: '别人'});
+  if (JSON.stringify(intakeFilter.payload) !== JSON.stringify({progress: '待补资料', remark: '跟进中', note: '电话已打'})) {
+    fail('staff_self_intake update whitelist mismatch: ' + JSON.stringify(intakeFilter));
+  } else pass('staff_self_intake updates only progress, remark, and note');
+  if (intakeFilter.payload.status) fail('staff_self_intake must not send status');
+  else pass('staff_self_intake update payload omits status');
+
+  const gateMsg = api.xddErrorText({status: 400, code: '23514', message: 'LIFECYCLE_PAYMENT_GATE: 订单尚未完成收款'});
+  if (!/[\u4e00-\u9fff]/.test(gateMsg) || gateMsg.indexOf('LIFECYCLE_PAYMENT_GATE') !== -1) {
+    fail('LIFECYCLE_PAYMENT_GATE must map to a clear Chinese message, got ' + gateMsg);
+  } else pass('LIFECYCLE_PAYMENT_GATE maps to a clear Chinese message');
+
+  const blocked = api.xddLifecycleCompleteBlockReason({lifecycle_enforced: true, status: '未完成', progress: '审批中', delivered_at: null, price: 100, extra_fee: 0, deposit: 0}, '未完成', '已完成', '1001');
+  if (!blocked || blocked.indexOf('已完成') === -1 || blocked.indexOf('管理员') === -1) {
+    fail('staff_self_intake lifecycle complete block must be Chinese and mention admin, got ' + blocked);
+  } else pass('staff_self_intake sees a Chinese lifecycle block when completing an unpaid order');
+
+  api.setRole(roles.staff);
+  if (api.xddRoleLabel() !== '员工 / Staff' || api.xddLandingPage() !== 'dashboard' || !api.xddPageAllowed('dashboard') || !api.xddPageAllowed('gaps') || api.xddPageAllowed('finance') || api.xddCanSeeCost()) {
+    fail('staff role behavior changed');
+  } else pass('staff role navigation and cost visibility stay unchanged');
+  const staffFilter = api.xddFilterCustomerUpdate({name: 'TAN', price: 10, progress: '待递交'});
+  if (staffFilter.payload.name !== 'TAN' || staffFilter.payload.progress !== '待递交' || staffFilter.payload.price) {
+    fail('staff update filter changed: ' + JSON.stringify(staffFilter));
+  } else pass('staff update filter still locks price and allows name');
+
+  api.setRole(roles.assistant);
+  if (api.xddRoleLabel() !== '助理服务' || api.xddLandingPage() !== 'addcustomer' || !api.xddPageAllowed('dashboard') || api.xddPageAllowed('gaps') || api.xddPageAllowed('contribution')) {
+    fail('assistant_service role behavior changed');
+  } else pass('assistant_service landing and pages stay unchanged');
+  const assistFilter = api.xddFilterCustomerUpdate({progress: '待处理', status: '未完成', note: 'n', remark: 'r', name: 'X'});
+  if (JSON.stringify(assistFilter.payload) !== JSON.stringify({progress: '待处理', status: '未完成', note: 'n'})) {
+    fail('assistant_service update whitelist changed: ' + JSON.stringify(assistFilter));
+  } else pass('assistant_service still updates only progress, status, and note');
+
+  api.setRole(roles.admin);
+  if (api.xddRoleLabel() !== '管理员 / Admin' || !api.xddPageAllowed('finance') || !api.xddCanSeeCost() || !api.xddCanExport() || api.xddLandingPage() !== 'dashboard') {
+    fail('admin role behavior changed');
+  } else pass('admin role pages and cost visibility stay unchanged');
+  const adminFilter = api.xddFilterCustomerUpdate({price: 10, cost: 3, status: '已完成'});
+  if (adminFilter.payload.price !== 10 || adminFilter.payload.cost !== 3 || adminFilter.payload.status !== '已完成') {
+    fail('admin update filter changed: ' + JSON.stringify(adminFilter));
+  } else pass('admin update filter still allows finance fields');
+
+  api.setRole(roles.owner);
+  if (api.xddRoleLabel() !== '老板 / Owner') fail('owner label changed');
+  else pass('owner label stays 老板 / Owner');
+
+  api.setRole(null);
+  if (api.xddPageAllowed('customers') || api.xddRoleLabel() !== '未登录') fail('logged-out role helpers changed');
+  else pass('logged-out helpers stay unchanged');
+
+  if (html.indexOf("if (XDD_LOGIN_ROLES.indexOf(u.role) === -1)") === -1) {
+    fail('login must keep rejecting roles outside the allow-list, including readonly_analyst');
+  } else pass('login still rejects roles outside the allow-list');
+  if (html.indexOf("loadDashboardStatsFromSupabase") === -1 || html.indexOf("if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return;") === -1) {
+    fail('staff_self_intake must skip dashboard summary RPC');
+  } else pass('staff_self_intake skips dashboard summary RPC');
+}
+
 function main() {
   const major = Number(process.versions.node.split('.')[0]);
   if (!Number.isFinite(major) || major < 20) {
@@ -1170,6 +1329,7 @@ function main() {
   checkWave11aHelpers();
   checkDashPendingHelpers();
   checkSalesReportHelpers();
+  checkStaffSelfIntakeRole();
 
   console.log('');
   console.log(passes.length + ' passed, ' + failures.length + ' failed');

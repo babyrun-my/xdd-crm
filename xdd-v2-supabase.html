@@ -755,6 +755,7 @@
   .xdd-badge-admin { background: #FFF8E1; color: #7A5C00; }
   .xdd-badge-staff { background: #FFFFFF; color: #111; border-color: #111; }
   .xdd-badge-assistant_service { background: #F3F4F6; color: #374151; border-color: #9CA3AF; }
+  .xdd-badge-staff_self_intake { background: #ECFDF5; color: #065F46; border-color: #6EE7B7; }
 
   /* ===== P0：统一红字错误条（严禁静默失败）===== */
   #xdd-error-banner {
@@ -783,6 +784,9 @@
   body:not(.xdd-role-admin) button[onclick^="deleteClaimRow"],
   body:not(.xdd-role-admin) button[onclick^="deleteProject"] { display: none !important; }
   td[data-xdd-locked="1"] { cursor: not-allowed !important; }
+  body.xdd-role-staff_self_intake .xdd-self-intake-hide { display: none !important; }
+  body.xdd-role-staff_self_intake .sidebar .nav-item[data-xdd-self-intake] .nav-label { font-size: 13px; }
+  body.xdd-role-staff_self_intake .bottom-nav { justify-content: space-around; }
 
   /* Logout button */
   #logout-btn {
@@ -1170,35 +1174,35 @@
 
   <!-- Sidebar -->
   <div class="sidebar" id="main-sidebar">
-    <div class="nav-item active" onclick="showPage('dashboard',this)" title="首页">
+    <div class="nav-item active xdd-self-intake-hide" onclick="showPage('dashboard',this)" title="首页">
       <span class="nav-icon">🏠</span> <span class="nav-label">首页</span>
     </div>
-    <div class="nav-item" onclick="showPage('customers',this)" title="客户">
+    <div class="nav-item" data-xdd-self-intake="customers" onclick="showPage('customers',this)" title="客户">
       <span class="nav-icon">👥</span> <span class="nav-label">客户</span>
     </div>
-    <div class="nav-item" id="nav-gaps-side" onclick="showPage('gaps',this)" title="资料缺口">
+    <div class="nav-item xdd-self-intake-hide" id="nav-gaps-side" onclick="showPage('gaps',this)" title="资料缺口">
       <span class="nav-icon">🧩</span> <span class="nav-label">资料缺口</span>
       <span class="xdd-nav-badge" id="gap-nav-badge-side" style="display:none;">0</span>
     </div>
-    <div class="nav-item" onclick="showPage('addcustomer',this)" title="新增">
+    <div class="nav-item" data-xdd-self-intake="addcustomer" onclick="showPage('addcustomer',this)" title="新增">
       <span class="nav-icon">➕</span> <span class="nav-label">新增</span>
     </div>
-    <div class="nav-item xdd-admin-only" onclick="showPage('projects',this)" title="项目内容">
+    <div class="nav-item xdd-admin-only xdd-self-intake-hide" onclick="showPage('projects',this)" title="项目内容">
       <span class="nav-icon">📋</span> <span class="nav-label">项目内容</span>
     </div>
-    <div class="nav-item xdd-admin-only" onclick="showPage('finance',this)" title="财务">
+    <div class="nav-item xdd-admin-only xdd-self-intake-hide" onclick="showPage('finance',this)" title="财务">
       <span class="nav-icon">📊</span> <span class="nav-label">财务</span>
     </div>
-    <div class="nav-item xdd-contrib-nav" onclick="showPage('contribution',this)" title="贡献">
+    <div class="nav-item xdd-contrib-nav xdd-self-intake-hide" onclick="showPage('contribution',this)" title="贡献">
       <span class="nav-icon">🏅</span> <span class="nav-label">贡献</span>
     </div>
-    <div class="nav-item" onclick="showPage('workorder',this)" title="工单">
+    <div class="nav-item xdd-self-intake-hide" onclick="showPage('workorder',this)" title="工单">
       <span class="nav-icon">📝</span> <span class="nav-label">工单</span>
     </div>
-    <div class="nav-item" onclick="showPage('archive',this)" title="归档">
+    <div class="nav-item xdd-self-intake-hide" onclick="showPage('archive',this)" title="归档">
       <span class="nav-icon">🗂</span> <span class="nav-label">归档</span>
     </div>
-    <div class="nav-item" id="nav-claim-side" onclick="openClaimAccess(this)" title="申请报销">
+    <div class="nav-item xdd-self-intake-hide" id="nav-claim-side" onclick="openClaimAccess(this)" title="申请报销">
       <span class="nav-icon">📝</span> <span class="nav-label">申请报销</span>
     </div>
     <div class="doraemon-side" id="dora-sidebar"></div>
@@ -1402,9 +1406,9 @@
       <div class="page-header">
         <div class="page-title-row">
           <span class="dora-sm-icon"></span>
-          <span class="page-title">客户管理</span>
+          <span class="page-title" id="cust-page-title">客户管理</span>
         </div>
-        <div class="page-sub">清晰查看客户进度、项目、月份与完成情况</div>
+        <div class="page-sub" id="cust-page-sub">清晰查看客户进度、项目、月份与完成情况</div>
       </div>
 
       <!-- Mini stats -->
@@ -1894,15 +1898,15 @@
 </div>
 
 <div class="bottom-nav">
-  <div class="bnav-item active" onclick="showPage('dashboard',this)"><div class="bnav-icon">🏠</div><div>首页</div></div>
-  <div class="bnav-item" onclick="showPage('customers',this)"><div class="bnav-icon">👥</div><div>客户</div></div>
-  <div class="bnav-item xdd-gap-nav" id="nav-gaps-bottom" onclick="showPage('gaps',this)"><div class="bnav-icon">🧩</div><div>缺口</div><span class="xdd-nav-badge" id="gap-nav-badge-bottom" style="display:none;">0</span></div>
-  <div class="bnav-center" onclick="showPage('addcustomer',null)"><div class="bnav-icon">➕</div><div>新增</div></div>
-  <div class="bnav-item xdd-admin-only" onclick="showPage('projects', this)"><div class="bnav-icon">📋</div><div>项目</div></div>
-  <div class="bnav-item xdd-admin-only" onclick="showPage('finance', this)"><div class="bnav-icon">📊</div><div>财务</div></div>
-  <div class="bnav-item" onclick="showPage('workorder',this)"><div class="bnav-icon">📝</div><div>工单</div></div>
-  <div class="bnav-item" onclick="showPage('archive',this)"><div class="bnav-icon">🗂</div><div>归档</div></div>
-  <div class="bnav-item" id="nav-claim-bottom" onclick="openClaimAccess(this)"><div class="bnav-icon">📝</div><div>申请报销</div></div>
+  <div class="bnav-item active xdd-self-intake-hide" onclick="showPage('dashboard',this)"><div class="bnav-icon">🏠</div><div>首页</div></div>
+  <div class="bnav-item" data-xdd-self-intake="customers" onclick="showPage('customers',this)"><div class="bnav-icon">👥</div><div class="bnav-label">客户</div></div>
+  <div class="bnav-item xdd-gap-nav xdd-self-intake-hide" id="nav-gaps-bottom" onclick="showPage('gaps',this)"><div class="bnav-icon">🧩</div><div>缺口</div><span class="xdd-nav-badge" id="gap-nav-badge-bottom" style="display:none;">0</span></div>
+  <div class="bnav-center" data-xdd-self-intake="addcustomer" onclick="showPage('addcustomer',null)"><div class="bnav-icon">➕</div><div class="bnav-label">新增</div></div>
+  <div class="bnav-item xdd-admin-only xdd-self-intake-hide" onclick="showPage('projects', this)"><div class="bnav-icon">📋</div><div>项目</div></div>
+  <div class="bnav-item xdd-admin-only xdd-self-intake-hide" onclick="showPage('finance', this)"><div class="bnav-icon">📊</div><div>财务</div></div>
+  <div class="bnav-item xdd-self-intake-hide" onclick="showPage('workorder',this)"><div class="bnav-icon">📝</div><div>工单</div></div>
+  <div class="bnav-item xdd-self-intake-hide" onclick="showPage('archive',this)"><div class="bnav-icon">🗂</div><div>归档</div></div>
+  <div class="bnav-item xdd-self-intake-hide" id="nav-claim-bottom" onclick="openClaimAccess(this)"><div class="bnav-icon">📝</div><div>申请报销</div></div>
 </div>
 
 <!-- ── MODAL: ADD PROJECT ── -->
@@ -1945,8 +1949,11 @@ const XDD_ENABLE_GAS_SYNC = false;
 const XDD_AUTH_STORE = 'xdd_auth_v1';
 const XDD_COST_COL_KEYS = ['cost', 'share', 'profit'];
 // staff 不得修改（与 03 guard_customers_write v_locked 对齐）；assistant_service 只允许 progress / status / note
+// staff_self_intake 只允许 progress / note / remark
 const XDD_STAFF_LOCKED = ['price', 'extra_fee', 'deposit', 'cost_type', 'cost', 'share_profit'];
 const XDD_ASSIST_ALLOWED = ['progress', 'status', 'note'];
+const XDD_SELF_INTAKE_ALLOWED = ['progress', 'note', 'remark'];
+const XDD_LOGIN_ROLES = ['admin', 'staff', 'assistant_service', 'staff_self_intake'];
 const XDD_SYSTEM_COLS = ['id', 'created_by', 'updated_by', 'updated_at', 'created_at', 'customer_no', 'deleted_at', 'deleted_by', 'delete_reason'];
 const XDD_NUM_FIELDS = {extra_fee: 1, deposit: 1, price: 1, cost: 1, share_profit: 1};
 
@@ -2253,12 +2260,13 @@ async function xddLoadRole() {
   var rows = await xddReadJson(r);
   var u = Array.isArray(rows) ? rows[0] : null;
   if (!u || u.is_active !== true) throw xddMakeError(403, null, '该账号未登记角色或已停用，请联系老板开通');
-  if (['admin', 'staff', 'assistant_service'].indexOf(u.role) === -1) throw xddMakeError(403, null, '该角色（' + u.role + '）暂未开放前端登录');
+  if (XDD_LOGIN_ROLES.indexOf(u.role) === -1) throw xddMakeError(403, null, '该角色（' + u.role + '）暂未开放前端登录');
   xddRole = {user_id: uid, email: xddSession.user.email || '', role: u.role, display_name: u.display_name || '', is_owner: u.role === 'admin' && u.is_owner === true};
   return xddRole;
 }
 function xddIsAdmin() { return !!(xddRole && xddRole.role === 'admin'); }
 function xddIsOwner() { return xddIsAdmin() && xddRole.is_owner === true; }
+function xddIsSelfIntake() { return !!(xddRole && xddRole.role === 'staff_self_intake'); }
 function xddCanSeeCost() { return xddIsAdmin(); }
 function xddCanSeePrice() { return !!xddRole; }
 function xddCanSeePassTo() { return !!xddRole; }
@@ -2268,14 +2276,19 @@ function xddCanFinance() { return xddIsAdmin(); }
 function xddRoleLabel() {
   if (!xddRole) return '未登录';
   if (xddIsOwner()) return '老板 / Owner';
-  return {admin: '管理员 / Admin', staff: '员工 / Staff', assistant_service: '助理服务'}[xddRole.role] || xddRole.role;
+  return {admin: '管理员 / Admin', staff: '员工 / Staff', assistant_service: '助理服务', staff_self_intake: '录单员工'}[xddRole.role] || xddRole.role;
 }
 function xddPageAllowed(id) {
   if (!xddRole) return false;
+  if (xddRole.role === 'staff_self_intake') return id === 'customers' || id === 'addcustomer';
   if (id === 'gaps') return xddRole.role === 'admin' || xddRole.role === 'staff';
   if (xddIsAdmin()) return true;
   if (id === 'contribution') return xddRole.role === 'staff';
   return ['projects', 'finance'].indexOf(id) === -1;
+}
+function xddLandingPage() {
+  if (!xddRole) return 'dashboard';
+  return (xddRole.role === 'assistant_service' || xddRole.role === 'staff_self_intake') ? 'addcustomer' : 'dashboard';
 }
 function xddCustCellValue(cell) {
   if (!cell) return '';
@@ -2380,6 +2393,14 @@ function xddLifecycleCompleteBlockReason(o, nextStatus, nextProgress, custNo) {
   if (!completing) return '';
   if (o.status === '已完成' && String(o.progress || '').trim() === '已完成') return '';
   var tag = custNo ? ('订单 #' + custNo) : '该纳管订单';
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) {
+    if (!o.delivered_at) return tag + ' 尚未确认交付，暂时不能把进度改为已完成。请联系管理员处理。';
+    var unpaidSelf = xddLifecycleUnpaid(o);
+    if (unpaidSelf > 0) return tag + ' 仍有未收款，暂时不能把进度改为已完成。请联系管理员处理。';
+    if (!o.payment_confirmed_at) return tag + ' 已收清但尚未登账确认，暂时不能把进度改为已完成。请联系管理员处理。';
+    if (!String(o.payment_ref || '').trim()) return tag + ' 缺少银行回单号，暂时不能把进度改为已完成。请联系管理员处理。';
+    return '';
+  }
   if (!o.delivered_at) return tag + ' 尚未确认交付，禁止结案。请先点「确认交付」。';
   var unpaid = xddLifecycleUnpaid(o);
   var cur = xddLifecycleCurrency(o);
@@ -2421,7 +2442,7 @@ function xddRenderEditLifecyclePanel(tr) {
   var panel = document.getElementById('em-lifecycle-panel');
   if (!panel) return;
   var o = (tr && tr._xddOrig) || {};
-  var show = !!(tr && o.lifecycle_enforced === true && o.status !== '已取消' && xddRole);
+  var show = !!(tr && o.lifecycle_enforced === true && o.status !== '已取消' && xddRole && !(typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()));
   panel.style.display = show ? 'block' : 'none';
   xddShowLifecycleMsg('', false);
   if (!show) return;
@@ -2579,6 +2600,7 @@ function xddFilterCustomerUpdate(data) {
     if (role === 'admin') out[k] = data[k];
     else if (role === 'staff' && XDD_STAFF_LOCKED.indexOf(k) === -1) out[k] = data[k];
     else if (role === 'assistant_service' && XDD_ASSIST_ALLOWED.indexOf(k) !== -1) out[k] = data[k];
+    else if (role === 'staff_self_intake' && XDD_SELF_INTAKE_ALLOWED.indexOf(k) !== -1) out[k] = data[k];
     else dropped.push(k);
   });
   return {payload: out, dropped: dropped};
@@ -2597,13 +2619,18 @@ function xddApplyRowPermissions(tr) {
   if (!tr || xddIsAdmin()) return;
   var tds = tr.querySelectorAll('td');
   var role = xddRole && xddRole.role;
-  var lockIdx = role === 'staff' ? [8, 9, 12, 13, 14] : [1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 16, 17, 18];
+  var lockIdx = role === 'staff' ? [8, 9, 12, 13, 14]
+    : role === 'staff_self_intake' ? [1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 17, 18]
+    : [1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 16, 17, 18];
   lockIdx.forEach(function(i) { if (tds[i]) { tds[i].dataset.xddLocked = '1'; tds[i].title = '当前角色无权修改此字段'; } });
   [13, 14, 15].forEach(function(i) { if (tds[i]) tds[i].textContent = '—'; });
   var ct = tr.querySelector('.cost-type-sel'); if (ct) ct.disabled = true;
   if (role !== 'staff') {
     var ps = tr.querySelector('.proj-sel'); if (ps) ps.disabled = true;
     var di = tr.querySelector('input[type="date"]'); if (di) di.disabled = true;
+  }
+  if (role === 'staff_self_intake') {
+    var ss = tr.querySelector('.status-sel'); if (ss) ss.disabled = true;
   }
   tr.querySelectorAll('button[onclick^="deleteCustomerRow"]').forEach(function(b) { b.remove(); });
   tr.querySelectorAll('[data-xdd-admin-only]').forEach(function(b) { b.remove(); }); // V1.1：登账入口仅 admin
@@ -2615,7 +2642,9 @@ function xddApplyEditModalPermissions() {
   var all = ['em-name', 'em-passport', 'em-pic', 'em-project', 'em-agent', 'em-date', 'em-passto', 'em-extrafee', 'em-deposit', 'em-costtype', 'em-price', 'em-cost', 'em-shareprofit', 'em-pay', 'em-visadate', 'em-progress', 'em-status', 'em-note'];
   all.forEach(function(id) {
     var el = document.getElementById(id); if (!el) return;
-    var lock = !admin && (role === 'staff' ? fin.indexOf(id) !== -1 : ['em-progress', 'em-status'].indexOf(id) === -1);
+    var lock = !admin && (role === 'staff' ? fin.indexOf(id) !== -1
+      : role === 'staff_self_intake' ? ['em-progress', 'em-note'].indexOf(id) === -1
+      : ['em-progress', 'em-status'].indexOf(id) === -1);
     el.disabled = lock; if ('readOnly' in el) el.readOnly = lock;
     el.style.background = lock ? '#F3F4F6' : ''; el.title = lock ? '当前角色只读（数据库写守卫保护字段）' : '';
   });
@@ -3400,6 +3429,10 @@ function openClaimAccess(navEl) {
     xddShowError('请先登录有效账号后再申请报销');
     return;
   }
+  if (typeof xddPageAllowed === 'function' && !xddPageAllowed('claim')) {
+    xddShowError('当前角色无权访问该页面');
+    return;
+  }
   showPage('claim', navEl);
 }
 
@@ -3982,7 +4015,7 @@ function closeReceipt() {
     showPage('addcustomer');
     clearAddForm();
   } else {
-    // Admin: go to customers page
+    // Admin / staff / 录单员工: go to customers page
     showPage('customers', null);
   }
   showSuccessToast();
@@ -4054,7 +4087,10 @@ function openEditModal(tr) {
   if (typeof updateEditPending==='function') updateEditPending(); // 待付款 只读展示
   xddApplyEditModalPermissions(); // P0：按角色锁定受限财务字段
   if (typeof xddRenderEditLifecyclePanel === 'function') xddRenderEditLifecyclePanel(tr);
-  if (typeof xddRenderOrderContribPanel === 'function') xddRenderOrderContribPanel(tr);
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) {
+    var contribPanel = document.getElementById('em-contrib-panel');
+    if (contribPanel) contribPanel.style.display = 'none';
+  } else if (typeof xddRenderOrderContribPanel === 'function') xddRenderOrderContribPanel(tr);
   document.getElementById('edit-cust-modal').style.display = 'flex';
 }
 function closeEditModal() {
@@ -4209,6 +4245,10 @@ function printReceipt() {
 
 function loadMonthFilterOptions() {
   // 月份下拉来自 get_dashboard_summary.months，不再对 v_customers 做 6 页全表扫描。
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) {
+    if (typeof xddFillSelfIntakeCustChrome === 'function') xddFillSelfIntakeCustChrome();
+    return;
+  }
   if (typeof xddFillMonthFilter === 'function' && typeof _dashSummary !== 'undefined' && _dashSummary && Array.isArray(_dashSummary.months)) {
     xddFillMonthFilter(_dashSummary.months);
     return;
@@ -4860,6 +4900,7 @@ async function renderCustPage(p, opts) {
     renumberRows();
   }
   updatePaginationDisplay();
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake() && typeof xddFillSelfIntakeCustChrome === 'function') xddFillSelfIntakeCustChrome();
 }
 
 // filterCustomers() is called by the search box (oninput) and by filterByStatus/
@@ -6148,7 +6189,14 @@ function xddFillFollowupSelect(sel, existingValue, defaultCurrent) {
   if (!sel) return;
   if (!xddStaffDirectoryOk) {
     sel = xddEnsureFollowupControl(sel.id, false) || sel;
-    sel.value = String(existingValue || '').trim();
+    var fallbackFollowup = String(existingValue || '').trim();
+    if (!fallbackFollowup && defaultCurrent && typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) {
+      fallbackFollowup = String((xddRole && xddRole.display_name) || '').trim();
+    }
+    sel.value = fallbackFollowup;
+    if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake() && sel.id === 'add-followup') {
+      sel.disabled = true; if ('readOnly' in sel) sel.readOnly = true;
+    }
     return;
   }
   sel = xddEnsureFollowupControl(sel.id, true) || sel;
@@ -6184,6 +6232,16 @@ function xddFillFollowupSelect(sel, existingValue, defaultCurrent) {
     }
   } else if (!want) {
     sel.value = '';
+  }
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake() && sel.id === 'add-followup') {
+    if (!String(sel.value || '').trim() && xddRole && xddRole.display_name) {
+      var selfName = String(xddRole.display_name).trim();
+      var hasSelf = false;
+      for (var k = 0; k < sel.options.length; k++) if (sel.options[k].value === selfName) hasSelf = true;
+      if (!hasSelf) { var selfOp = document.createElement('option'); selfOp.value = selfName; selfOp.textContent = selfName; sel.appendChild(selfOp); }
+      sel.value = selfName;
+    }
+    sel.disabled = true;
   }
 }
 function xddResetFollowupDefault() {
@@ -6932,14 +6990,74 @@ function xddShowLoginOverlay() {
   var overlay = document.getElementById('login-overlay');
   if (overlay) overlay.style.display = 'flex';
 }
+function xddApplySelfIntakeChrome() {
+  var on = typeof xddIsSelfIntake === 'function' && xddIsSelfIntake();
+  var title = document.getElementById('cust-page-title');
+  var sub = document.getElementById('cust-page-sub');
+  if (title) title.textContent = on ? '我的订单' : '客户管理';
+  if (sub) sub.textContent = on ? '仅显示你创建或跟进的订单，可修改进度和备注' : '清晰查看客户进度、项目、月份与完成情况';
+  document.querySelectorAll('[data-xdd-self-intake="customers"] .nav-label, [data-xdd-self-intake="customers"] .bnav-label').forEach(function(el) {
+    el.textContent = on ? '我的订单' : '客户';
+  });
+  document.querySelectorAll('[data-xdd-self-intake="addcustomer"] .nav-label, [data-xdd-self-intake="addcustomer"] .bnav-label').forEach(function(el) {
+    el.textContent = on ? '新增客户' : '新增';
+  });
+  var addTitle = document.querySelector('#page-addcustomer .page-title');
+  if (addTitle) addTitle.textContent = '新增客户';
+}
+async function xddFillSelfIntakeCustChrome() {
+  if (!(typeof xddIsSelfIntake === 'function' && xddIsSelfIntake())) return;
+  var rows = [];
+  try {
+    rows = (typeof xddCustIdxGet === 'function')
+      ? await xddCustIdxGet(['deleted_at=is.null', 'order=customer_no.desc,id.desc'], {})
+      : [];
+  } catch (e) { rows = []; }
+  rows = Array.isArray(rows) ? rows.filter(function(r) { return r && !r.deleted_at; }) : [];
+  if (!rows.length) {
+    document.querySelectorAll('#cust-tbody tr[data-sb-id]').forEach(function(tr) {
+      var o = tr._xddOrig || {};
+      rows.push({status: o.status, progress: o.progress, submit_date: o.submit_date, deleted_at: null});
+    });
+  }
+  try {
+    var total = rows.length;
+    var incomplete = 0, complete = 0, monthNew = 0;
+    var ym = (typeof xddYmMYT === 'function') ? xddYmMYT() : '';
+    var months = [];
+    rows.forEach(function(r) {
+      if (r.status === '已完成') complete++;
+      else if (r.status !== '已取消') incomplete++;
+      var sd = String(r.submit_date || '');
+      if (ym && sd.indexOf(ym) === 0) monthNew++;
+      var m = /^(\d{4}-\d{2})/.exec(sd);
+      if (m && months.indexOf(m[1]) === -1) months.push(m[1]);
+    });
+    months.sort().reverse();
+    if (typeof xddSetCount === 'function') {
+      xddSetCount('cust-total', total);
+      xddSetCount('cust-incomplete', incomplete);
+      xddSetCount('cust-complete', complete);
+      xddSetCount('cust-month-new', monthNew);
+    }
+    if (typeof xddSetCustCardSub === 'function') {
+      xddSetCustCardSub('cust-total-sub', total, '我的订单');
+      xddSetCustCardSub('cust-incomplete-sub', incomplete, '跟进中');
+      xddSetCustCardSub('cust-complete-sub', complete, '已完成办理');
+      xddSetCustCardSub('cust-month-new-sub', monthNew, '本月新增');
+    }
+    if (typeof xddFillMonthFilter === 'function') xddFillMonthFilter(months);
+  } catch (e) {}
+}
 function xddApplyRoleUI() {
   var b = document.body;
-  ['xdd-authed', 'xdd-role-admin', 'xdd-role-staff', 'xdd-role-assistant_service', 'xdd-owner', 'xdd-no-cost'].forEach(function(c) { b.classList.remove(c); });
+  ['xdd-authed', 'xdd-role-admin', 'xdd-role-staff', 'xdd-role-assistant_service', 'xdd-role-staff_self_intake', 'xdd-owner', 'xdd-no-cost'].forEach(function(c) { b.classList.remove(c); });
   b.classList.add('xdd-authed');
   b.classList.add('xdd-role-' + xddRole.role);
   if (xddIsOwner()) b.classList.add('xdd-owner');
   if (!xddCanSeeCost()) b.classList.add('xdd-no-cost');
   if (typeof xddApplyGapNavVisibility === 'function') xddApplyGapNavVisibility();
+  if (typeof xddApplySelfIntakeChrome === 'function') xddApplySelfIntakeChrome();
   var tag = document.getElementById('role-tag');
   if (tag) {
     tag.textContent = '';
@@ -6968,7 +7086,7 @@ async function xddBootData() {
   xddPopulateProjFilter();
   if (typeof xddLoadStaffDirectory === 'function') await xddLoadStaffDirectory();
   await loadCustomersFromSupabase();
-  if (typeof xddRefreshGapBadge === 'function') xddRefreshGapBadge();
+  if (typeof xddRefreshGapBadge === 'function' && !(typeof xddIsSelfIntake === 'function' && xddIsSelfIntake())) xddRefreshGapBadge();
   if (xddCanSeeCost() && typeof xddInitBonusPicker === 'function') xddInitBonusPicker();
 }
 async function xddEnterApp() {
@@ -6979,7 +7097,7 @@ async function xddEnterApp() {
   xddLoginError('');
   if (typeof xddPinMonthPickersToToday === 'function') xddPinMonthPickersToToday();
   if (typeof xddArmMonthPickerGuard === 'function') xddArmMonthPickerGuard();
-  if (typeof showPage === 'function') showPage(xddRole.role === 'assistant_service' ? 'addcustomer' : 'dashboard', null);
+  if (typeof showPage === 'function') showPage(typeof xddLandingPage === 'function' ? xddLandingPage() : (xddRole.role === 'assistant_service' ? 'addcustomer' : 'dashboard'), null);
   await xddBootData();
 }
 async function xddDoLogin() {
@@ -7313,6 +7431,7 @@ async function fetchDashboardSummary(pMonth, pBonus) {
 }
 async function loadDashboardStatsFromSupabase() {
   if (!xddSession || !xddRole) return;
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return;
   // 用户还没亲手改月份时，先拨回当月 MYT，再读选择器。否则手机会把上次的 2026-10 发出去。
   if (!_dashUserEdited) xddPinMonthPickersToToday();
   var pMonth = xddReadMonthInput('dash-month-picker') || xddYmMYT();
@@ -7347,6 +7466,7 @@ async function loadDashboardStatsFromSupabase() {
 // 改价、改状态、改月份后刷新仪表盘。合并成一次汇总请求，失败时保留原数字。
 function syncDashboard() {
   if (!xddSession || !xddRole) return;
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return;
   clearTimeout(_dashRefreshTimer);
   _dashRefreshTimer = setTimeout(function() { loadDashboardStatsFromSupabase(); }, 600);
 }
@@ -7493,6 +7613,12 @@ window.addEventListener('pageshow', function(e) { if (e.persisted) { _xddLastCus
 
 async function loadCustomersFromSupabase() {
   // 客户列表一页 + 仪表盘一次汇总 RPC，并行。月份下拉由汇总结果填充，不再另扫 v_customers。
+  // staff_self_intake 无权调用 get_dashboard_summary，只拉自己的订单。
+  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) {
+    await renderCustPage(1);
+    if (typeof xddFillSelfIntakeCustChrome === 'function') xddFillSelfIntakeCustChrome();
+    return;
+  }
   var dash = (typeof loadDashboardStatsFromSupabase === 'function') ? loadDashboardStatsFromSupabase() : Promise.resolve();
   await Promise.all([renderCustPage(1), dash]);
 }
@@ -7557,7 +7683,7 @@ window.saveFullRowToStorage = function(tr) {
   // [EMMA r1] assistant_service 豁免：其写入白名单仅 progress/status/note，无法补填 Pass To
   var _ptEmpty = String(cellText(7) || '').trim() === '';
   var _chgPS = ('progress' in f.payload) || ('status' in f.payload);
-  var _exempt = !!(xddRole && xddRole.role === 'assistant_service');
+  var _exempt = !!(xddRole && (xddRole.role === 'assistant_service' || xddRole.role === 'staff_self_intake'));
   if (_ptEmpty && _chgPS && !_exempt) {
     xddShowError('请先补 Pass To（上家），再改进度');
     xddRestoreRowFromOrig(tr); // 拦截后把进度 / 状态等界面还原为保存前的值

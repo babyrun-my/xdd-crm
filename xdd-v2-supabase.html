@@ -756,6 +756,7 @@
   .xdd-badge-staff { background: #FFFFFF; color: #111; border-color: #111; }
   .xdd-badge-assistant_service { background: #F3F4F6; color: #374151; border-color: #9CA3AF; }
   .xdd-badge-staff_self_intake { background: #ECFDF5; color: #065F46; border-color: #6EE7B7; }
+  .xdd-badge-agent_intake { background: #EFF6FF; color: #1E3A8A; border-color: #93C5FD; }
 
   /* ===== P0：统一红字错误条（严禁静默失败）===== */
   #xdd-error-banner {
@@ -787,6 +788,19 @@
   body.xdd-role-staff_self_intake .xdd-self-intake-hide { display: none !important; }
   body.xdd-role-staff_self_intake .sidebar .nav-item[data-xdd-self-intake] .nav-label { font-size: 13px; }
   body.xdd-role-staff_self_intake .bottom-nav { justify-content: space-around; }
+  /* agent_intake（代理）：只看新增 + 自己的订单；隐藏跟进人 / Pass To / Extra Fee / 备注 / 支付方式 / 删除，以及新增页的跟进人、代理、Pass To、支付方式 */
+  body.xdd-role-agent_intake .xdd-self-intake-hide { display: none !important; }
+  body.xdd-role-agent_intake .sidebar .nav-item[data-xdd-self-intake] .nav-label { font-size: 13px; }
+  body.xdd-role-agent_intake .bottom-nav { justify-content: space-around; }
+  body.xdd-role-agent_intake #cust-table-wrap th:nth-child(4), body.xdd-role-agent_intake #cust-table-wrap td:nth-child(4),
+  body.xdd-role-agent_intake #cust-table-wrap th:nth-child(8), body.xdd-role-agent_intake #cust-table-wrap td:nth-child(8),
+  body.xdd-role-agent_intake #cust-table-wrap th:nth-child(9), body.xdd-role-agent_intake #cust-table-wrap td:nth-child(9),
+  body.xdd-role-agent_intake #cust-table-wrap th:nth-child(17), body.xdd-role-agent_intake #cust-table-wrap td:nth-child(17),
+  body.xdd-role-agent_intake #cust-table-wrap th:nth-child(18), body.xdd-role-agent_intake #cust-table-wrap td:nth-child(18),
+  body.xdd-role-agent_intake #cust-table-wrap th:nth-child(24), body.xdd-role-agent_intake #cust-table-wrap td:nth-child(24),
+  body.xdd-role-agent_intake .colvis-wrap,
+  body.xdd-role-agent_intake #cust-finance-sum,
+  body.xdd-role-agent_intake .xdd-agent-intake-hide { display: none !important; }
 
   /* Logout button */
   #logout-btn {
@@ -1954,6 +1968,7 @@ const XDD_STAFF_LOCKED = ['price', 'extra_fee', 'deposit', 'cost_type', 'cost', 
 const XDD_ASSIST_ALLOWED = ['progress', 'status', 'note'];
 const XDD_SELF_INTAKE_ALLOWED = ['progress', 'note', 'remark'];
 const XDD_LOGIN_ROLES = ['admin', 'staff', 'assistant_service', 'staff_self_intake'];
+XDD_LOGIN_ROLES.push('agent_intake');
 const XDD_SYSTEM_COLS = ['id', 'created_by', 'updated_by', 'updated_at', 'created_at', 'customer_no', 'deleted_at', 'deleted_by', 'delete_reason'];
 const XDD_NUM_FIELDS = {extra_fee: 1, deposit: 1, price: 1, cost: 1, share_profit: 1};
 
@@ -2267,6 +2282,8 @@ async function xddLoadRole() {
 function xddIsAdmin() { return !!(xddRole && xddRole.role === 'admin'); }
 function xddIsOwner() { return xddIsAdmin() && xddRole.is_owner === true; }
 function xddIsSelfIntake() { return !!(xddRole && xddRole.role === 'staff_self_intake'); }
+function xddIsAgentIntake() { return !!(xddRole && xddRole.role === 'agent_intake'); }
+function xddIsLimitedIntake() { return xddIsSelfIntake() || xddIsAgentIntake(); }
 function xddCanSeeCost() { return xddIsAdmin(); }
 function xddCanSeePrice() { return !!xddRole; }
 function xddCanSeePassTo() { return !!xddRole; }
@@ -2276,11 +2293,11 @@ function xddCanFinance() { return xddIsAdmin(); }
 function xddRoleLabel() {
   if (!xddRole) return '未登录';
   if (xddIsOwner()) return '老板 / Owner';
-  return {admin: '管理员 / Admin', staff: '员工 / Staff', assistant_service: '助理服务', staff_self_intake: '录单员工'}[xddRole.role] || xddRole.role;
+  return {admin: '管理员 / Admin', staff: '员工 / Staff', assistant_service: '助理服务', staff_self_intake: '录单员工', agent_intake: '代理'}[xddRole.role] || xddRole.role;
 }
 function xddPageAllowed(id) {
   if (!xddRole) return false;
-  if (xddRole.role === 'staff_self_intake') return id === 'customers' || id === 'addcustomer';
+  if (xddRole.role === 'staff_self_intake' || xddRole.role === 'agent_intake') return id === 'customers' || id === 'addcustomer';
   if (id === 'gaps') return xddRole.role === 'admin' || xddRole.role === 'staff';
   if (xddIsAdmin()) return true;
   if (id === 'contribution') return xddRole.role === 'staff';
@@ -2288,7 +2305,7 @@ function xddPageAllowed(id) {
 }
 function xddLandingPage() {
   if (!xddRole) return 'dashboard';
-  return (xddRole.role === 'assistant_service' || xddRole.role === 'staff_self_intake') ? 'addcustomer' : 'dashboard';
+  return (xddRole.role === 'assistant_service' || xddRole.role === 'staff_self_intake' || xddRole.role === 'agent_intake') ? 'addcustomer' : 'dashboard';
 }
 function xddCustCellValue(cell) {
   if (!cell) return '';
@@ -2621,6 +2638,7 @@ function xddApplyRowPermissions(tr) {
   var role = xddRole && xddRole.role;
   var lockIdx = role === 'staff' ? [8, 9, 12, 13, 14]
     : role === 'staff_self_intake' ? [1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 17, 18]
+    : role === 'agent_intake' ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
     : [1, 2, 3, 5, 6, 7, 8, 9, 12, 13, 14, 16, 17, 18];
   lockIdx.forEach(function(i) { if (tds[i]) { tds[i].dataset.xddLocked = '1'; tds[i].title = '当前角色无权修改此字段'; } });
   [13, 14, 15].forEach(function(i) { if (tds[i]) tds[i].textContent = '—'; });
@@ -2629,8 +2647,12 @@ function xddApplyRowPermissions(tr) {
     var ps = tr.querySelector('.proj-sel'); if (ps) ps.disabled = true;
     var di = tr.querySelector('input[type="date"]'); if (di) di.disabled = true;
   }
-  if (role === 'staff_self_intake') {
+  if (role === 'staff_self_intake' || role === 'agent_intake') {
     var ss = tr.querySelector('.status-sel'); if (ss) ss.disabled = true;
+  }
+  if (role === 'agent_intake') {
+    tr.querySelectorAll('select, input').forEach(function(el) { el.disabled = true; });
+    tr.querySelectorAll('[contenteditable]').forEach(function(el) { el.setAttribute('contenteditable', 'false'); el.dataset.xddLocked = '1'; });
   }
   tr.querySelectorAll('button[onclick^="deleteCustomerRow"]').forEach(function(b) { b.remove(); });
   tr.querySelectorAll('[data-xdd-admin-only]').forEach(function(b) { b.remove(); }); // V1.1：登账入口仅 admin
@@ -3638,12 +3660,37 @@ function xddSetEditSaveButton(disabled, saving) {
   btn.textContent = saving ? '保存中...' : '💾 保存';
 }
 function xddNewOrderRequiredFields() {
-  return [
+  var fields = [
     {key: 'followup', label: '跟进人', el: document.getElementById('add-followup')},
     {key: 'project', label: '项目内容', el: document.getElementById('add-proj-sel')},
     {key: 'agent', label: '代理名字', el: document.getElementById('add-agent')},
     {key: 'pass_to', label: 'Pass To', el: document.getElementById('add-passto')}
   ];
+  // 代理账号：跟进人 / 代理 / Pass To 由数据库自动填写，不要求代理本人填写
+  if (typeof xddIsAgentIntake === 'function' && xddIsAgentIntake()) {
+    fields = fields.filter(function(f) { return f.key === 'project'; });
+  }
+  return fields;
+}
+function xddApplyAgentIntakeForm() {
+  var agent = typeof xddIsAgentIntake === 'function' && xddIsAgentIntake();
+  ['add-followup', 'add-agent', 'add-passto'].forEach(function(id) {
+    var el = document.getElementById(id);
+    var row = el && el.closest ? el.closest('.form-row') : null;
+    if (row) row.classList.toggle('xdd-agent-intake-hide', agent);
+  });
+  var pay = document.querySelector('#page-addcustomer input[placeholder="请填写支付方式，例如 Transfer / Cash / Wechat"]');
+  var payRow = pay && pay.closest ? pay.closest('.form-row') : null;
+  if (payRow) payRow.classList.toggle('xdd-agent-intake-hide', agent);
+  var notice = document.querySelector('#page-addcustomer .form-notice');
+  if (notice) {
+    if (agent) {
+      if (!notice.dataset.xddOrig) notice.dataset.xddOrig = notice.textContent;
+      notice.textContent = 'ℹ️ 项目内容为必填。跟进人、代理名字和 Pass To 由系统自动填写。';
+    } else if (notice.dataset.xddOrig) {
+      notice.textContent = notice.dataset.xddOrig;
+    }
+  }
 }
 function xddClearNewOrderRequiredMarks() {
   xddNewOrderRequiredFields().forEach(function(f) {
@@ -3749,7 +3796,9 @@ async function saveNewCustomer(andNext) {
     return;
   }
 
-  if (!name || !passport || !project || !deposit || !price || !agent || !followup || !passTo) {
+  var _agentIntake = typeof xddIsAgentIntake === 'function' && xddIsAgentIntake();
+  if (_agentIntake) { followup = ''; agent = ''; passTo = ''; pay = ''; }
+  if (!name || !passport || !project || !deposit || !price || (!_agentIntake && (!agent || !followup || !passTo))) {
     alert('请填写所有必填项（除支付方式外）');
     return;
   }
@@ -3803,6 +3852,7 @@ async function saveNewCustomer(andNext) {
   const todayStr = xddTodayMYT(); // MYT（Asia/Kuala_Lumpur）日期，避免 UTC 0–8 点跨日
   const newCustId = xddUuid();
   var custData = {id:newCustId, name:name, passport:passport, followup:followup, project:project, agent:agent, deposit:Number(deposit)||0, cost_type:depositCur||'RM', price:Number(price)||0, payment:pay, submit_date:todayStr, progress:'待递交', status:'未完成', pass_to:passTo};
+  if (_agentIntake) { delete custData.followup; delete custData.agent; delete custData.pass_to; delete custData.payment; }
   if (costRequired) custData.cost = Number(costRaw);
   try {
     await sbInsert('customers', xddFilterCustomerInsert(custData));
@@ -4042,6 +4092,7 @@ function clearAddForm() {
 // ── EDIT CUSTOMER MODAL ──
 var _editModalTr = null;
 function openEditModal(tr) {
+  if (typeof xddIsAgentIntake === 'function' && xddIsAgentIntake()) return; // 代理只读，不能打开编辑
   _editModalTr = tr;
   var tds = tr.querySelectorAll('td');
   function gt(i) { return xddCustCellValue(tds[i]); }
@@ -4245,7 +4296,7 @@ function printReceipt() {
 
 function loadMonthFilterOptions() {
   // 月份下拉来自 get_dashboard_summary.months，不再对 v_customers 做 6 页全表扫描。
-  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) {
+  if (typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake()) {
     if (typeof xddFillSelfIntakeCustChrome === 'function') xddFillSelfIntakeCustChrome();
     return;
   }
@@ -4369,7 +4420,7 @@ var xddCustIdxCacheClear, xddCustIdxGet, xddCustIdxMarkDupCheck, xddCustIdxClear
     var k = key(base);
     var dup = dupCheckBypass; dupCheckBypass = false;
     var bypass = !!(opts && opts.bypassCache) || dup || looksLikeDocNo(opts && opts.keyword);
-    var shareInflight = typeof xddIsSelfIntake === 'function' && xddIsSelfIntake();
+    var shareInflight = typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake();
     if (!bypass) {
       var e = getFresh(k);
       if (e) { setAge(e.at); return e.rows; }
@@ -4468,6 +4519,7 @@ async function xddCustIdxLoadPaged(base) {
 }
 async function xddCustIdxLoadFresh(base) {
   if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return xddCustIdxLoadPaged(base);
+  if (typeof xddIsAgentIntake === 'function' && xddIsAgentIntake()) return xddCustIdxLoadPaged(base);
   // [r2] 1) 一个请求同时取最大编号与当前筛选下的总行数（select=customer_no + limit=1 + count=exact）；
   // base 已含 order=customer_no.desc,id.desc，不再重复加 order。
   var head = await sbFetch('/rest/v1/v_customers?' + ['select=customer_no', 'limit=1'].concat(base).join('&'), {headers: {'Prefer': 'count=exact'}});
@@ -4933,7 +4985,7 @@ async function renderCustPage(p, opts) {
     renumberRows();
   }
   updatePaginationDisplay();
-  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake() && typeof xddFillSelfIntakeCustChrome === 'function') xddFillSelfIntakeCustChrome();
+  if (typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake() && typeof xddFillSelfIntakeCustChrome === 'function') xddFillSelfIntakeCustChrome();
 }
 
 // filterCustomers() is called by the search box (oninput) and by filterByStatus/
@@ -7024,11 +7076,12 @@ function xddShowLoginOverlay() {
   if (overlay) overlay.style.display = 'flex';
 }
 function xddApplySelfIntakeChrome() {
-  var on = typeof xddIsSelfIntake === 'function' && xddIsSelfIntake();
+  var on = typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake();
+  var agent = typeof xddIsAgentIntake === 'function' && xddIsAgentIntake();
   var title = document.getElementById('cust-page-title');
   var sub = document.getElementById('cust-page-sub');
   if (title) title.textContent = on ? '我的订单' : '客户管理';
-  if (sub) sub.textContent = on ? '仅显示你创建或跟进的订单，可修改进度和备注' : '清晰查看客户进度、项目、月份与完成情况';
+  if (sub) sub.textContent = agent ? '仅显示你的订单（只读）' : (on ? '仅显示你创建或跟进的订单，可修改进度和备注' : '清晰查看客户进度、项目、月份与完成情况');
   document.querySelectorAll('[data-xdd-self-intake="customers"] .nav-label, [data-xdd-self-intake="customers"] .bnav-label').forEach(function(el) {
     el.textContent = on ? '我的订单' : '客户';
   });
@@ -7039,8 +7092,9 @@ function xddApplySelfIntakeChrome() {
   if (addTitle) addTitle.textContent = '新增客户';
   var addBadge = document.getElementById('add-page-badge');
   var addSub = document.getElementById('add-page-sub');
-  if (addBadge) addBadge.textContent = on ? '内部录单' : '代理专用';
-  if (addSub) addSub.textContent = on ? '内部员工快速录入客户资料' : '代理简化版，快速录入客户资料';
+  if (addBadge) addBadge.textContent = agent ? '代理' : (on ? '内部录单' : '代理专用');
+  if (addSub) addSub.textContent = agent ? '填写客户资料即可，跟进人、代理和 Pass To 由系统自动填写' : (on ? '内部员工快速录入客户资料' : '代理简化版，快速录入客户资料');
+  if (typeof xddApplyAgentIntakeForm === 'function') xddApplyAgentIntakeForm();
 }
 function xddSelfIntakeMonthKey(v) {
   var s = String(v || '').trim().replace(/\//g, '-');
@@ -7123,7 +7177,7 @@ function xddSelfIntakeLoadedSetIsComplete() {
 }
 var _xddSelfIntakeChromeInflight = null;
 async function xddFillSelfIntakeCustChrome() {
-  if (!(typeof xddIsSelfIntake === 'function' && xddIsSelfIntake())) return;
+  if (!(typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake())) return;
   if (_xddSelfIntakeChromeInflight) return _xddSelfIntakeChromeInflight;
   _xddSelfIntakeChromeInflight = (async function() {
     // 只有当前列表就是未筛选的完整集合时，才用已加载行立刻上屏；筛选页不得改写总览数字。
@@ -7139,7 +7193,7 @@ async function xddFillSelfIntakeCustChrome() {
 }
 function xddApplyRoleUI() {
   var b = document.body;
-  ['xdd-authed', 'xdd-role-admin', 'xdd-role-staff', 'xdd-role-assistant_service', 'xdd-role-staff_self_intake', 'xdd-owner', 'xdd-no-cost'].forEach(function(c) { b.classList.remove(c); });
+  ['xdd-authed', 'xdd-role-admin', 'xdd-role-staff', 'xdd-role-assistant_service', 'xdd-role-staff_self_intake', 'xdd-role-agent_intake', 'xdd-owner', 'xdd-no-cost'].forEach(function(c) { b.classList.remove(c); });
   b.classList.add('xdd-authed');
   b.classList.add('xdd-role-' + xddRole.role);
   if (xddIsOwner()) b.classList.add('xdd-owner');
@@ -7174,7 +7228,7 @@ async function xddBootData() {
   xddPopulateProjFilter();
   if (typeof xddLoadStaffDirectory === 'function') await xddLoadStaffDirectory();
   await loadCustomersFromSupabase();
-  if (typeof xddRefreshGapBadge === 'function' && !(typeof xddIsSelfIntake === 'function' && xddIsSelfIntake())) xddRefreshGapBadge();
+  if (typeof xddRefreshGapBadge === 'function' && !(typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake())) xddRefreshGapBadge();
   if (xddCanSeeCost() && typeof xddInitBonusPicker === 'function') xddInitBonusPicker();
 }
 async function xddEnterApp() {
@@ -7520,6 +7574,7 @@ async function fetchDashboardSummary(pMonth, pBonus) {
 async function loadDashboardStatsFromSupabase() {
   if (!xddSession || !xddRole) return;
   if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return;
+  if (typeof xddIsAgentIntake === 'function' && xddIsAgentIntake()) return;
   // 用户还没亲手改月份时，先拨回当月 MYT，再读选择器。否则手机会把上次的 2026-10 发出去。
   if (!_dashUserEdited) xddPinMonthPickersToToday();
   var pMonth = xddReadMonthInput('dash-month-picker') || xddYmMYT();
@@ -7554,7 +7609,7 @@ async function loadDashboardStatsFromSupabase() {
 // 改价、改状态、改月份后刷新仪表盘。合并成一次汇总请求，失败时保留原数字。
 function syncDashboard() {
   if (!xddSession || !xddRole) return;
-  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) return;
+  if (typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake()) return;
   clearTimeout(_dashRefreshTimer);
   _dashRefreshTimer = setTimeout(function() { loadDashboardStatsFromSupabase(); }, 600);
 }
@@ -7702,7 +7757,7 @@ window.addEventListener('pageshow', function(e) { if (e.persisted) { _xddLastCus
 async function loadCustomersFromSupabase() {
   // 客户列表一页 + 仪表盘一次汇总 RPC，并行。月份下拉由汇总结果填充，不再另扫 v_customers。
   // staff_self_intake 无权调用 get_dashboard_summary，只拉自己的订单。
-  if (typeof xddIsSelfIntake === 'function' && xddIsSelfIntake()) {
+  if (typeof xddIsLimitedIntake === 'function' && xddIsLimitedIntake()) {
     await renderCustPage(1);
     if (typeof xddFillSelfIntakeCustChrome === 'function') xddFillSelfIntakeCustChrome();
     return;

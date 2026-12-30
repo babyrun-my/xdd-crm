@@ -313,7 +313,7 @@ function checkContributionHelpers() {
   }
   let api;
   try {
-    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribAcceptOverride,xddContribProfitDisplay,xddContribAdjustPeriodTotals,xddContribOrderCurrency,xddContribNormSubmitDate,xddContribReasonOk,xddContribFormatNote,xddContribPendingLabel,xddContribTopProfitNote,xddContribStaffHasPendingOpener,xddContribPeriodHasPendingOpener,xddContribDrillShouldIncludeInferred,xddContribOriginUpdate,xddContribSupersedePatch,xddContribDelivererEmptyLabel,xddContribDelivererKeepDefault,xddContribRecordedStaffText};')();
+    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribAcceptOverride,xddContribProfitDisplay,xddContribAdjustPeriodTotals,xddContribOrderCurrency,xddContribNormSubmitDate,xddContribCleanReason,xddContribReasonOk,xddContribFormatNote,xddContribHasFetchedNote,xddContribHasFetchedSource,xddContribAppendNote,xddContribPendingQuery,xddContribPendingInferredLabel,xddContribConfirmReasonMessage,xddContribConfirmNotePrefix,xddContribReassignNotePrefix,xddContribPendingLabel,xddContribTopProfitNote,xddContribStaffHasPendingOpener,xddContribPeriodHasPendingOpener,xddContribDrillShouldIncludeInferred,xddContribOriginUpdate,xddContribSupersedePatch,xddContribDelivererEmptyLabel,xddContribDelivererKeepDefault,xddContribRecordedStaffText};')();
   } catch (err) {
     fail('contribution helpers failed to evaluate: ' + err.message);
     return;
@@ -518,9 +518,43 @@ function checkContributionHelpers() {
     fail('reason validation must reject empty or overlong reasons');
   } else pass('reason validation requires a non-empty reason up to 200 characters');
 
+  const zwOnly = '\u200B\u200C\u200D\u2060\uFEFF';
+  if (api.xddContribReasonOk(zwOnly) || api.xddContribReasonOk(' \u200B ') || api.xddContribCleanReason('\u200B核对\uFEFF') !== '核对' || !api.xddContribReasonOk('\u200B核对\uFEFF')) {
+    fail('reason validation must strip zero-width and invisible format characters before emptiness checks');
+  } else pass('reason validation strips zero-width characters and stores the cleaned reason');
+
   if (api.xddContribFormatNote('改派', ' 人手调整 ') !== '改派：人手调整' || api.xddContribFormatNote('原历史推断，改派', '核对') !== '原历史推断，改派：核对' || api.xddContribFormatNote('确认', '') !== '') {
     fail('note formatting must prefix the action and keep the reason');
   } else pass('note formatting prefixes the action');
+
+  const longOriginal = '原备注'.repeat(80);
+  const appended = api.xddContribAppendNote(longOriginal, '确认', '核对后确认');
+  if (api.xddContribAppendNote('旧备注', '确认', '核对') !== '旧备注\n确认：核对' || api.xddContribAppendNote('', '移除', '重复登记') !== '移除：重复登记' || appended.indexOf(longOriginal) !== 0 || appended.indexOf('确认：核对后确认') === -1) {
+    fail('confirm/reassign/remove must preserve the original note and append the new entry');
+  } else pass('action notes preserve the original note and append the new entry');
+
+  if (api.xddContribHasFetchedNote({id: 1}) || !api.xddContribHasFetchedNote({id: 1, note: null}) || api.xddContribHasFetchedSource({id: 1}) || !api.xddContribHasFetchedSource({id: 1, source: 'manual'})) {
+    fail('missing note or source must be treated as not fetched');
+  } else pass('unfetched note and source are detected so they can be re-read');
+
+  const pendingQ = api.xddContribPendingQuery();
+  if (pendingQ.indexOf('source') === -1 || pendingQ.indexOf('note') === -1 || pendingQ.indexOf('status=eq.pending_confirm') === -1) {
+    fail('pending-confirmation query must fetch source and note: ' + pendingQ);
+  } else pass('pending-confirmation query fetches source and note');
+
+  if (api.xddContribPendingInferredLabel({source: 'historical_inferred', status: 'pending_confirm'}) !== '历史推断' || api.xddContribPendingInferredLabel({source: 'auto_trigger', status: 'pending_confirm'}) !== '') {
+    fail('pending historical_inferred rows must be labeled 历史推断');
+  } else pass('pending historical_inferred rows are labeled 历史推断');
+
+  const inferredConfirmMsg = api.xddContribConfirmReasonMessage({source: 'historical_inferred'}, false);
+  const inferredPanelMsg = api.xddContribConfirmReasonMessage({source: 'historical_inferred'}, true);
+  if (inferredConfirmMsg.indexOf('历史推断') === -1 || inferredConfirmMsg.indexOf('已确认') === -1 || inferredPanelMsg.indexOf('历史推断') === -1 || api.xddContribConfirmNotePrefix({source: 'historical_inferred'}) !== '原为历史推断，确认' || api.xddContribConfirmNotePrefix({source: 'manual'}) !== '确认') {
+    fail('confirming a historical_inferred pending row must warn and keep 原为历史推断 in the note');
+  } else pass('confirming historical_inferred pending rows warns and records 原为历史推断');
+
+  if (api.xddContribReassignNotePrefix({source: 'historical_inferred'}) !== '原历史推断，改派' || api.xddContribAppendNote('旧备注', '原历史推断，改派', '核对').indexOf('原历史推断，改派：核对') === -1) {
+    fail('reassigning inferred rows must keep the 原历史推断，改派 marker and the original note');
+  } else pass('reassigning inferred rows keeps 原历史推断，改派 and the original note');
 
   if (api.xddContribPendingLabel(true, true) !== '含待确认' || api.xddContribPendingLabel(false, true) !== '' || api.xddContribPendingLabel(false, false) !== '可能含待确认') {
     fail('pending label helper returned unexpected text');
@@ -570,6 +604,39 @@ function checkContributionHelpers() {
   if (html.indexOf('预估利润不等于实收利润，不作为奖金或分佣依据。') === -1) {
     fail('admin contribution dashboard must show the fixed profit disclaimer');
   } else pass('admin contribution dashboard shows the fixed profit disclaimer');
+
+  const pendingListFn = extractNamedFunction(html, 'xddRenderPendingList');
+  const panelFn = extractNamedFunction(html, 'xddRenderOrderContribPanel');
+  if (!pendingListFn || pendingListFn.indexOf('xddContribPendingInferredLabel') === -1 || pendingListFn.indexOf('历史推断') === -1 && pendingListFn.indexOf('inferredTag') === -1) {
+    fail('pending list must visibly label historical_inferred rows');
+  } else pass('pending list labels historical_inferred rows');
+  if (!panelFn || panelFn.indexOf('xddContribPendingInferredLabel') === -1) {
+    fail('order panel must visibly label historical_inferred pending rows');
+  } else pass('order panel labels historical_inferred pending rows');
+
+  const confirmPendingFn = extractNamedFunction(html, 'xddConfirmPendingRow');
+  const confirmOrderFn = extractNamedFunction(html, 'xddConfirmOrderPending');
+  const reassignFn = extractNamedFunction(html, 'xddReassignOpener');
+  const removeFn = extractNamedFunction(html, 'xddRemoveOrderParticipant');
+  const askFn = extractNamedFunction(html, 'xddContribAskReason');
+  if (!confirmPendingFn || confirmPendingFn.indexOf('xddContribConfirmReasonMessage') === -1 || confirmPendingFn.indexOf('xddContribAppendNote') === -1 || confirmPendingFn.indexOf('xddContribEnsureRowForWrite') === -1) {
+    fail('dashboard confirm path must warn on historical inference and append the existing note');
+  } else pass('dashboard confirm path warns and appends the existing note');
+  if (!confirmOrderFn || confirmOrderFn.indexOf('xddContribConfirmReasonMessage') === -1 || confirmOrderFn.indexOf('xddContribAppendNote') === -1 || confirmOrderFn.indexOf('xddContribEnsureRowForWrite') === -1) {
+    fail('order-panel confirm path must warn on historical inference and append the existing note');
+  } else pass('order-panel confirm path warns and appends the existing note');
+  if (!reassignFn || reassignFn.indexOf('xddContribAppendNote') === -1 || reassignFn.indexOf('xddContribEnsureRowForWrite') === -1 || reassignFn.indexOf('xddContribReassignNotePrefix') === -1) {
+    fail('reassign must append the existing note and keep the inferred marker');
+  } else pass('reassign appends the existing note');
+  if (!removeFn || removeFn.indexOf('xddContribAppendNote') === -1 || removeFn.indexOf('xddContribEnsureRowForWrite') === -1) {
+    fail('remove must append the existing note');
+  } else pass('remove appends the existing note');
+  if (!askFn || askFn.indexOf('xddContribReasonOpen') === -1 || askFn.indexOf('xddContribCleanReason') === -1 || html.indexOf('var xddContribReasonOpen = false') === -1) {
+    fail('reason dialog must lock while open and store a cleaned reason');
+  } else pass('reason dialog locks while open and stores a cleaned reason');
+  if (html.indexOf('escHtml(r.note)') === -1) {
+    fail('displayed contribution notes must be escaped');
+  } else pass('displayed contribution notes are escaped');
 }
 
 function extractNamedFunction(src, name) {

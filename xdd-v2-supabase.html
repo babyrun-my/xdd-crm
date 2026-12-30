@@ -3769,6 +3769,7 @@ async function saveNewCustomer(andNext) {
   if (xddSaveInFlight === true) return; // ignore duplicate submit while in flight
   xddSetSaveInFlight(true);
   xddSetAddSaveButtons(true, true);
+  var _addSaveUiReleased = false;
   try {
   _saveNewCustomerAndNext = !!andNext;
   // 新增硬拦截：4 项 trim 后必须非空；失败时绝不发写入请求，也不进入「新增下一位」
@@ -3868,6 +3869,12 @@ async function saveNewCustomer(andNext) {
     }).catch(function(){});
   }
 
+  // 写入成功后立刻清空表单并恢复按钮，避免等列表刷新时把下一位已输入的内容清掉
+  clearAddForm();
+  xddSetSaveInFlight(false);
+  xddSetAddSaveButtons(false, false);
+  _addSaveUiReleased = true;
+
   // Insert new row into customer table
   const tbody = document.getElementById('cust-tbody');
   // Get next customer_no from Supabase
@@ -3916,7 +3923,10 @@ async function saveNewCustomer(andNext) {
     tbody.insertBefore(tr, tbody.firstChild);
     renumberRows();
     // 新增成功后从数据库重拉第 1 页：本页内存里可能残留别处已软删除的单（页面长时间停留不会自动刷新）
-    if (typeof renderCustPage === 'function') { try { await renderCustPage(1, {force: true}); } catch (e) {} }
+    // 后台刷新，不阻塞表单；刷新结束后不得再清空新增表单
+    if (typeof renderCustPage === 'function') {
+      Promise.resolve(renderCustPage(1, {force: true})).catch(function(e) { console.error(e); });
+    }
     // Apply editable + recalc
     const EDITABLE = new Set([1,2,3,5,7,8,9,12,13,14,16,17]);
     const PROFIT_TRIGGER = new Set([8,12,13,14]);
@@ -3984,7 +3994,6 @@ async function saveNewCustomer(andNext) {
 
   if (_saveNewCustomerAndNext) {
     _saveNewCustomerAndNext = false;
-    clearAddForm();
     showPage('addcustomer', null);
     showSuccessToast();
     if (typeof syncDashboard === 'function') syncDashboard();
@@ -3995,8 +4004,10 @@ async function saveNewCustomer(andNext) {
   const modal = document.getElementById('receipt-modal');
   modal.style.display = 'flex';
   } finally {
-    xddSetSaveInFlight(false);
-    xddSetAddSaveButtons(false, false);
+    if (!_addSaveUiReleased) {
+      xddSetSaveInFlight(false);
+      xddSetAddSaveButtons(false, false);
+    }
   }
 }
 

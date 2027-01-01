@@ -313,7 +313,7 @@ function checkContributionHelpers() {
   }
   let api;
   try {
-    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribAcceptOverride,xddContribProfitDisplay,xddContribAdjustPeriodTotals,xddContribOrderCurrency,xddContribNormSubmitDate,xddContribReasonOk,xddContribFormatNote,xddContribPendingLabel,xddContribTopProfitNote,xddContribStaffHasPendingOpener,xddContribPeriodHasPendingOpener,xddContribDrillShouldIncludeInferred,xddContribOriginUpdate,xddContribSupersedePatch,xddContribDelivererEmptyLabel,xddContribDelivererKeepDefault,xddContribRecordedStaffText};')();
+    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribWeightSplit,xddContribRpcExtraRows,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribAcceptOverride,xddContribProfitDisplay,xddContribAdjustPeriodTotals,xddContribOrderCurrency,xddContribNormSubmitDate,xddContribReasonOk,xddContribFormatNote,xddContribPendingLabel,xddContribTopProfitNote,xddContribStaffHasPendingOpener,xddContribPeriodHasPendingOpener,xddContribDrillShouldIncludeInferred,xddContribOriginUpdate,xddContribSupersedePatch,xddContribDelivererEmptyLabel,xddContribDelivererKeepDefault,xddContribRecordedStaffText};')();
   } catch (err) {
     fail('contribution helpers failed to evaluate: ' + err.message);
     return;
@@ -336,12 +336,32 @@ function checkContributionHelpers() {
   else pass('month period defaults to the current month');
 
   const clamped = api.xddContribClampPeriod(month);
-  if (clamped.beforeLaunch || !clamped.clamped || clamped.start !== '2026-12-27') fail('period start must clamp to launch date');
-  else pass('period start clamps to contribution launch date');
+  if (clamped.beforeLaunch || clamped.clamped || clamped.start !== '2026-12-01') fail('period start must keep historical dates: ' + JSON.stringify(clamped));
+  else pass('period start keeps historical dates before 2026-12-27');
 
   const lastMonth = api.xddContribClampPeriod(api.xddContribPeriodRange('last_month', '2026-12-27'));
-  if (!lastMonth.beforeLaunch) fail('period entirely before launch must be empty');
-  else pass('pre-launch period is treated as empty');
+  if (lastMonth.beforeLaunch || lastMonth.start !== '2026-11-01' || lastMonth.end !== '2026-11-30') fail('pre-launch last month must stay selectable: ' + JSON.stringify(lastMonth));
+  else pass('pre-launch last month stays selectable');
+
+  const last3 = api.xddContribPeriodRange('last_3_months', '2027-01-01');
+  if (last3.start !== '2026-11-01' || last3.end !== '2027-01-31') fail('last 3 months range is wrong: ' + JSON.stringify(last3));
+  else pass('last 3 months covers the current month and prior two');
+
+  const year2026 = api.xddContribPeriodRange('year_2026', '2027-01-01');
+  if (year2026.start !== '2026-01-01' || year2026.end !== '2026-12-31') fail('2026 full year range is wrong: ' + JSON.stringify(year2026));
+  else pass('2026 full year range is 2026-01-01 to 2026-12-31');
+
+  const allRange = api.xddContribPeriodRange('all', '2027-01-01');
+  if (allRange.start !== '2026-01-01' || allRange.end !== '2027-01-31') fail('all-history range is wrong: ' + JSON.stringify(allRange));
+  else pass('all-history range starts at 2026-01-01');
+
+  if (html.indexOf('近3个月') === -1 || html.indexOf('2026年全年') === -1 || html.indexOf('data-period="all"') === -1) {
+    fail('contribution page must offer 近3个月, 2026年全年, and 全部');
+  } else pass('contribution page offers historical quick ranges');
+
+  if (html.indexOf('「推断」= 12-27 前按跟进人推算的历史单，未经人工确认。') === -1) {
+    fail('contribution page must show the inferred-history note');
+  } else pass('contribution page shows the inferred-history note');
 
   const staffRows = [
     {staff_id: 1, display_name: '员工甲', auth_user_id: 'u-admin', actor_kind: 'human', is_active: true, include_in_ranking: true, staff_code: 'jia'},
@@ -570,6 +590,20 @@ function checkContributionHelpers() {
   if (html.indexOf('预估利润不等于实收利润，不作为奖金或分佣依据。') === -1) {
     fail('admin contribution dashboard must show the fixed profit disclaimer');
   } else pass('admin contribution dashboard shows the fixed profit disclaimer');
+
+  const split = api.xddContribWeightSplit({
+    rm: {order_weight: 3, evidenced_order_weight: 1, historical_inferred_order_weight: 2},
+    rmb: {order_weight: 1, evidenced_order_weight: 1, historical_inferred_order_weight: 0}
+  });
+  if (split.evidenced !== 2 || split.inferred !== 2 || split.total !== 4) fail('weight split must add RM and RMB evidenced/inferred/total: ' + JSON.stringify(split));
+  else pass('weight split adds RM and RMB evidenced, inferred, and total');
+
+  const extras = api.xddContribRpcExtraRows(
+    [{staff_code: 'jia', display_name: '员工甲'}, {staff_code: 'pending_confirm', display_name: '待确认归属'}],
+    [{staff_code: 'jia'}]
+  );
+  if (extras.length !== 1 || extras[0].display_name !== '待确认') fail('pending_confirm RPC bucket must display as 待确认');
+  else pass('pending_confirm RPC bucket displays as 待确认');
 }
 
 function extractNamedFunction(src, name) {

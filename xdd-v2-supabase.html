@@ -879,10 +879,10 @@
 
   /* ===== 贡献看板：分区 class，便于后续改样式 ===== */
   .contrib-page { max-width: 1100px; }
-  .contrib-periods { display: flex; gap: 6px; margin-bottom: 12px; }
+  .contrib-periods { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
   .contrib-periods button {
-    flex: 1; min-height: 40px; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px;
-    background: transparent; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+    flex: 1 1 calc(25% - 6px); min-width: 70px; min-height: 40px; border: 1px solid rgba(255,255,255,0.25); border-radius: 8px;
+    background: transparent; color: #fff; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; padding: 6px 4px;
   }
   .contrib-periods button.active { background: #fff; color: #111; border-color: #fff; }
   .contrib-note { color: rgba(255,255,255,0.7); font-size: 12px; margin: -4px 0 12px; line-height: 1.45; }
@@ -942,7 +942,7 @@
   .contrib-section-title { color: #fff; font-size: 14px; font-weight: 800; margin: 4px 0 8px; }
   .contrib-team { background: #fff; border-radius: 12px; box-shadow: var(--shadow); margin-bottom: 12px; overflow: hidden; }
   .contrib-row {
-    display: grid; grid-template-columns: minmax(72px, 1.1fr) 1.2fr 0.7fr; gap: 8px;
+    display: grid; grid-template-columns: minmax(72px, 1.1fr) 1.15fr minmax(108px, 0.95fr); gap: 8px;
     padding: 10px 12px; border-top: 1px solid #F1F5F9; align-items: start;
   }
   .contrib-row:first-child { border-top: none; }
@@ -952,13 +952,14 @@
   .contrib-row-profit .cur { font-size: 11px; color: #64748B; font-weight: 700; }
   .contrib-row-profit .amt { display: block; font-size: 18px; font-weight: 800; color: #8A6A12; line-height: 1.2; }
   .contrib-team-head {
-    display: none; grid-template-columns: minmax(72px, 1.1fr) 1.2fr 0.7fr; gap: 8px;
+    display: none; grid-template-columns: minmax(72px, 1.1fr) 1.15fr minmax(108px, 0.95fr); gap: 8px;
     padding: 8px 12px; font-size: 11px; font-weight: 800; color: #64748B; background: #F8FAFC;
   }
   .contrib-team-head span:nth-child(2), .contrib-team-head span:nth-child(3) { text-align: right; }
   .contrib-row-orders { text-align: right; font-variant-numeric: tabular-nums; }
   .contrib-row-orders .n { display: block; font-size: 16px; font-weight: 800; color: #111; }
-  .contrib-row-orders .lbl { font-size: 11px; color: #64748B; }
+  .contrib-row-orders .lbl { display: block; font-size: 11px; color: #64748B; line-height: 1.35; }
+  .contrib-inferred-note { color: rgba(255,255,255,0.78); font-size: 12px; margin: -4px 0 12px; line-height: 1.45; }
   .contrib-inferred { font-size: 11px; color: #9CA3AF; text-align: right; }
   .contrib-row-detail { display: none; grid-column: 1 / -1; font-size: 12px; color: #475569; padding-top: 4px; }
   .contrib-row.open .contrib-row-detail { display: block; }
@@ -1035,11 +1036,13 @@
   @media (max-width: 390px) {
     .contrib-profit { grid-template-columns: 1fr 1fr; }
     .contrib-profit-num { font-size: 20px; }
-    .contrib-row { grid-template-columns: minmax(78px, 0.9fr) 1.2fr 52px; padding: 10px 8px; gap: 6px; }
+    .contrib-periods button { flex: 1 1 calc(33.33% - 6px); font-size: 12px; }
+    .contrib-row { grid-template-columns: minmax(64px, 0.85fr) 1fr minmax(96px, 1.05fr); padding: 10px 8px; gap: 6px; }
     .contrib-row-name { font-size: 13px; }
     .contrib-row-part { font-size: 10px; }
     .contrib-row-profit .amt { font-size: 15px; }
     .contrib-row-orders .n { font-size: 15px; }
+    .contrib-row-orders .lbl { font-size: 10px; }
   }
   body:not(.xdd-role-admin):not(.xdd-role-staff) .xdd-contrib-nav { display: none !important; }
   .contrib-home-entry {
@@ -1610,6 +1613,9 @@
           <button type="button" data-period="week" onclick="xddSetContribPeriod('week')">本周</button>
           <button type="button" data-period="month" class="active" onclick="xddSetContribPeriod('month')">本月</button>
           <button type="button" data-period="last_month" onclick="xddSetContribPeriod('last_month')">上月</button>
+          <button type="button" data-period="last_3_months" onclick="xddSetContribPeriod('last_3_months')">近3个月</button>
+          <button type="button" data-period="year_2026" onclick="xddSetContribPeriod('year_2026')">2026年全年</button>
+          <button type="button" data-period="all" onclick="xddSetContribPeriod('all')">全部</button>
         </div>
         <div class="contrib-note" id="contrib-launch-note" style="display:none;"></div>
         <div class="contrib-profit xdd-cost-only" id="contrib-profit"></div>
@@ -1620,6 +1626,7 @@
         <div class="contrib-empty" id="contrib-empty" style="display:none;">这个时间范围内暂无贡献数据。</div>
         <div class="contrib-section-title xdd-admin-only" id="contrib-team-title" style="display:none;">团队对比</div>
         <div class="contrib-team xdd-admin-only" id="contrib-team"></div>
+        <div class="contrib-inferred-note xdd-admin-only" id="contrib-inferred-note">「推断」= 12-27 前按跟进人推算的历史单，未经人工确认。</div>
         <div class="contrib-self" id="contrib-self"></div>
         <details class="contrib-other xdd-admin-only" id="contrib-other" style="display:none;">
           <summary>其他</summary>
@@ -5847,6 +5854,17 @@ function xddContribPeriodRange(kind, todayYmd) {
     var ym = ly + '-' + String(lm).padStart(2, '0');
     return {start: ym + '-01', end: ym + '-' + String(last).padStart(2, '0'), kind: 'last_month'};
   }
+  if (kind === 'last_3_months') {
+    var sm = m - 2, sy = y;
+    while (sm <= 0) { sm += 12; sy -= 1; }
+    var last3 = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {start: sy + '-' + String(sm).padStart(2, '0') + '-01', end: today.slice(0, 7) + '-' + String(last3).padStart(2, '0'), kind: 'last_3_months'};
+  }
+  if (kind === 'year_2026') return {start: '2026-01-01', end: '2026-12-31', kind: 'year_2026'};
+  if (kind === 'all') {
+    var lastAll = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {start: '2026-01-01', end: today.slice(0, 7) + '-' + String(lastAll).padStart(2, '0'), kind: 'all'};
+  }
   var lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
   var cur = today.slice(0, 7);
   return {start: cur + '-01', end: cur + '-' + String(lastDay).padStart(2, '0'), kind: 'month'};
@@ -5854,10 +5872,7 @@ function xddContribPeriodRange(kind, todayYmd) {
 function xddContribClampPeriod(range) {
   range = range || {};
   var start = String(range.start || ''), end = String(range.end || '');
-  if (!start || !end) return {start: start, end: end, beforeLaunch: true, clamped: false};
-  if (end < XDD_CONTRIB_LAUNCH_DATE) return {start: start, end: end, beforeLaunch: true, clamped: false};
-  var clamped = start < XDD_CONTRIB_LAUNCH_DATE;
-  return {start: clamped ? XDD_CONTRIB_LAUNCH_DATE : start, end: end, beforeLaunch: false, clamped: clamped, rawStart: start, rawEnd: end};
+  return {start: start, end: end, beforeLaunch: false, clamped: false, rawStart: start, rawEnd: end};
 }
 function xddBuildFollowupOptions(input) {
   input = input || {};
@@ -5934,6 +5949,26 @@ function xddContribMergeDirectory(byStaff, directory, rankedOnly) {
 function xddContribHasInferred(row) {
   row = row || {};
   return Number((row.rm && row.rm.historical_inferred_order_weight) || 0) > 0 || Number((row.rmb && row.rmb.historical_inferred_order_weight) || 0) > 0;
+}
+function xddContribWeightSplit(row) {
+  row = row || {};
+  var rm = row.rm || {}, rmb = row.rmb || {};
+  var evidenced = xddContribNum0(rm.evidenced_order_weight) + xddContribNum0(rmb.evidenced_order_weight);
+  var inferred = xddContribNum0(rm.historical_inferred_order_weight) + xddContribNum0(rmb.historical_inferred_order_weight);
+  var total = xddContribNum0(rm.order_weight) + xddContribNum0(rmb.order_weight);
+  if (!total) total = evidenced + inferred;
+  return {evidenced: evidenced, inferred: inferred, total: total};
+}
+function xddContribRpcExtraRows(byStaff, directory) {
+  var codes = {};
+  (directory || []).forEach(function(s) { if (s && s.staff_code) codes[s.staff_code] = 1; });
+  return (byStaff || []).filter(function(r) {
+    return r && r.staff_code === 'pending_confirm' && !codes[r.staff_code];
+  }).map(function(r) {
+    var copy = Object.assign({}, r);
+    if (copy.staff_code === 'pending_confirm') copy.display_name = '待确认';
+    return copy;
+  });
 }
 function xddContribIsInferredSource(oc) {
   return !!(oc && oc.source === 'historical_inferred');
@@ -6457,7 +6492,8 @@ function xddContribTeamRowHtml(row, staff, profitOverride, pendingLabel) {
   var name = (staff && staff.display_name) || row.display_name || '';
   var pc = row.participation_counts || {};
   var shown = xddContribProfitDisplay(row, profitOverride);
-  var orders = xddContribMainOrderCount(row);
+  var split = xddContribWeightSplit(row);
+  var orders = split.total;
   var code = row.staff_code || '';
   var bits = [];
   bits.push(xddContribDrillBtn('staff_role', code, 'deliverer', '交付 ' + Number(pc.deliverer_count || 0), 'width:auto;text-align:left;'));
@@ -6479,14 +6515,20 @@ function xddContribTeamRowHtml(row, staff, profitOverride, pendingLabel) {
       (shown.detailNote ? ('<br>' + escHtml(shown.detailNote)) : '') + '</div>';
   }
   var pendingHtml = pendingLabel ? ('<div class="contrib-pending-flag">' + escHtml(pendingLabel) + '</div>') : '';
+  if (code === 'pending_confirm') pendingHtml = '<div class="contrib-pending-flag">待确认</div>' + pendingHtml;
+  var inferredTag = split.inferred > 0 ? ' <span class="contrib-status contrib-status-inferred">推断</span>' : '';
+  var splitHtml = '<span class="n">' + escHtml(xddContribFmtNum(orders, 2)) + '</span>' +
+    '<span class="lbl">实证 ' + escHtml(xddContribFmtNum(split.evidenced, 2)) + '</span>' +
+    '<span class="lbl">推断 ' + escHtml(xddContribFmtNum(split.inferred, 2)) + '</span>' +
+    '<span class="lbl">合计 ' + escHtml(xddContribFmtNum(split.total, 2)) + '</span>';
   return '<div class="contrib-row" data-staff-code="' + xddContribEscAttr(code) + '">' +
-    '<div><div class="contrib-row-name">' + escHtml(name) + '</div><div class="contrib-row-part">' + bits.join(' · ') + '</div>' + pendingHtml + '</div>' +
+    '<div><div class="contrib-row-name">' + escHtml(name) + inferredTag + '</div><div class="contrib-row-part">' + bits.join(' · ') + '</div>' + pendingHtml + '</div>' +
     '<div class="contrib-row-profit">' +
       (xddCanSeeCost() ? (xddContribDrillBtn('staff_profit', code, 'RM', '<span class="cur">RM 预估利润</span><span class="amt">' + escHtml(xddContribFmtMoney(shown.rm)) + '</span>') +
       xddContribDrillBtn('staff_profit', code, 'RMB', '<span class="cur">RMB 预估利润</span><span class="amt">' + escHtml(xddContribFmtMoney(shown.rmb)) + '</span>')) : '') +
       inferred +
     '</div>' +
-    '<div class="contrib-row-orders">' + xddContribDrillBtn('staff_orders', code, '', '<span class="n">' + escHtml(String(orders)) + '</span><span class="lbl">主责单数</span>') + '</div>' +
+    '<div class="contrib-row-orders">' + xddContribDrillBtn('staff_orders', code, '', splitHtml) + '</div>' +
     detail +
     '</div>';
 }
@@ -6497,13 +6539,18 @@ function xddRenderContribTeam(summary, directory, profitMap, contribRows, detail
   if (!xddIsAdmin()) { team.innerHTML = ''; if (title) title.style.display = 'none'; return; }
   var ranked = xddContribMergeDirectory(summary && summary.by_staff, directory, true);
   if (title) title.style.display = ranked.length ? 'block' : 'none';
-  var html = ranked.length ? '<div class="contrib-team-head"><span>员工</span><span>预估利润</span><span>主责单数</span></div>' : '';
+  var extras = xddContribRpcExtraRows(summary && summary.by_staff, directory);
+  var html = (ranked.length || extras.length) ? '<div class="contrib-team-head"><span>员工</span><span>预估利润</span><span>实证 / 推断 / 合计</span></div>' : '';
   ranked.forEach(function(row) {
     var staff = null;
     for (var i = 0; i < directory.length; i++) if (directory[i].staff_code === row.staff_code) staff = directory[i];
     var pendingLabel = (detailsOk && staff && xddContribStaffHasPendingOpener(staff.staff_id, contribRows)) ? '含待确认' : '';
     html += xddContribTeamRowHtml(row, staff, profitMap && staff ? profitMap[staff.staff_id] : null, pendingLabel);
   });
+  extras.forEach(function(row) {
+    html += xddContribTeamRowHtml(row, {display_name: row.display_name || '待确认', staff_code: row.staff_code}, null, '');
+  });
+  if (title) title.style.display = (ranked.length || extras.length) ? 'block' : 'none';
   team.innerHTML = html;
 }
 function xddRenderContribSelf(summary) {
@@ -6664,17 +6711,20 @@ function xddOpenContribDrill(kind, staffCode, currencyOrRole) {
   var start = xddContribCache.start, end = xddContribCache.end;
   var staff = null;
   (xddStaffDirectory || []).forEach(function(s) { if (s.staff_code === staffCode) staff = s; });
+  var pendingBucket = staffCode === 'pending_confirm';
   var rows = [];
   if (kind === 'staff_orders' || kind === 'staff_profit' || kind === 'staff_role') {
     var staffExcluded = !!(staff && xddContribCache.staffExcluded && xddContribCache.staffExcluded[staff.staff_id]);
-    var includeStaffInferred = xddContribDrillShouldIncludeInferred(kind, staffExcluded);
+    var includeStaffInferred = pendingBucket || xddContribDrillShouldIncludeInferred(kind, staffExcluded);
     contribs.forEach(function(oc) {
       if (oc.status === 'superseded') return;
       if (kind === 'staff_role') {
         if (oc.contribution_role !== currencyOrRole) return;
       } else if (oc.contribution_role !== 'opener') return;
       if (!includeStaffInferred && xddContribIsInferredSource(oc)) return;
-      if (!staff || String(oc.staff_id) !== String(staff.staff_id)) return;
+      if (pendingBucket) {
+        if (oc.staff_id != null && oc.staff_id !== '') return;
+      } else if (!staff || String(oc.staff_id) !== String(staff.staff_id)) return;
       var o = ordersById[oc.customer_id];
       if (!o || !xddContribInScopeOrder(o, start, end)) return;
       if (kind === 'staff_profit' && currencyOrRole && xddContribOrderCurrency(o) !== currencyOrRole) return;
@@ -6682,10 +6732,10 @@ function xddOpenContribDrill(kind, staffCode, currencyOrRole) {
         customer_no: o.customer_no,
         followup: o.followup,
         role: xddContribRoleLabel(oc.contribution_role),
-        status: xddContribIsInferredSource(oc) ? '历史推断' : xddContribStatusLabel(oc.status)
+        status: oc.status === 'pending_confirm' ? '待确认' : (xddContribIsInferredSource(oc) ? '历史推断' : xddContribStatusLabel(oc.status))
       });
     });
-    xddContribDrill.title = (staff && staff.display_name ? staff.display_name : '') +
+    xddContribDrill.title = (pendingBucket ? '待确认' : (staff && staff.display_name ? staff.display_name : '')) +
       (kind === 'staff_profit' ? (' · ' + (currencyOrRole || '') + ' 预估利润相关订单') : (kind === 'staff_role' ? (' · ' + xddContribRoleLabel(currencyOrRole)) : ' · 主责订单'));
   } else if (kind === 'period_profit') {
     var includePeriodInferred = xddContribDrillShouldIncludeInferred('period_profit', !!xddContribCache.periodExcluded);
@@ -6761,16 +6811,7 @@ async function xddLoadContributionDashboard() {
   var empty = document.getElementById('contrib-empty');
   var note = document.getElementById('contrib-launch-note');
   var range = xddContribActiveRange();
-  if (note) {
-    if (range.clamped) { note.style.display = 'block'; note.textContent = '贡献统计自 2026-12-27 17:47 起算，更早日期已自动收窄。'; }
-    else note.style.display = 'none';
-  }
-  if (range.beforeLaunch) {
-    if (empty) { empty.style.display = 'block'; empty.textContent = '贡献统计自 2026-12-27 起算，该时段暂无数据。'; }
-    ['contrib-profit', 'contrib-profit-note', 'contrib-team', 'contrib-self', 'contrib-attention', 'contrib-pending', 'contrib-drill'].forEach(function(id) { var el = document.getElementById(id); if (el) { if (id === 'contrib-profit' || id === 'contrib-team' || id === 'contrib-self') el.innerHTML = ''; else if (id === 'contrib-profit-note') el.textContent = ''; else el.style.display = 'none'; } });
-    var other = document.getElementById('contrib-other'); if (other) other.style.display = 'none';
-    return;
-  }
+  if (note) note.style.display = 'none';
   try {
     var summary = await sbRpc('rpc_get_contribution_summary', {p_start_date: range.start, p_end_date: range.end}, {keepIdxCache: true});
     if (xddContribIsStale(gen, xddContribDashGen)) return;

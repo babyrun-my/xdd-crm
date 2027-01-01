@@ -887,7 +887,7 @@
   .contrib-periods button.active { background: #fff; color: #111; border-color: #fff; }
   .contrib-note { color: rgba(255,255,255,0.7); font-size: 12px; margin: -4px 0 12px; line-height: 1.45; }
   .contrib-profit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-  .contrib-profit-tile { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); text-align: left; }
+  .contrib-profit-tile { background: #fff; border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); text-align: left; min-width: 0; }
   .contrib-profit-cur { font-size: 12px; font-weight: 800; color: #64748B; text-align: left; }
   .contrib-profit-num {
     margin-top: 4px; font-size: 26px; font-weight: 800; color: #111;
@@ -896,6 +896,8 @@
   .contrib-profit-num em { font-style: normal; color: #8A6A12; }
   .contrib-profit-note { color: rgba(255,255,255,0.72); font-size: 12px; margin: -4px 0 8px; }
   .contrib-disclaimer { color: rgba(255,255,255,0.78); font-size: 12px; margin: 0 0 12px; line-height: 1.45; }
+  .contrib-ranking-note { color: rgba(255,255,255,0.78); font-size: 12px; margin: 0 0 12px; line-height: 1.45; }
+  .contrib-split-unavailable { color: #FDE68A; font-size: 12px; margin: 0 0 12px; line-height: 1.45; }
   .contrib-pending-flag { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; color: #B91C1C; }
   .contrib-oc-note { margin-top: 4px; font-size: 12px; color: #64748B; }
   .contrib-reason {
@@ -923,8 +925,9 @@
   @media (min-width: 769px) {
     .contrib-reason { align-items: center; }
   }
-  .contrib-profit-tile { cursor: pointer; }
   .contrib-profit-sub { margin-top: 4px; font-size: 12px; color: #64748B; text-align: right; }
+  .contrib-profit-rev, .contrib-profit-unattr { margin-top: 6px; font-size: 12px; color: #475569; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+  .contrib-profit-unattr { color: #92400E; }
   .contrib-attention { background: #fff; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; box-shadow: var(--shadow); }
   .contrib-attention-item {
     display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -963,6 +966,21 @@
   .contrib-inferred { font-size: 11px; color: #9CA3AF; text-align: right; }
   .contrib-row-detail { display: none; grid-column: 1 / -1; font-size: 12px; color: #475569; padding-top: 4px; }
   .contrib-row.open .contrib-row-detail { display: block; }
+  .contrib-row.has-money-split { grid-template-columns: minmax(0, 1fr) minmax(96px, auto); }
+  .contrib-money-split { grid-column: 1 / -1; min-width: 0; }
+  .contrib-money-grid {
+    display: grid;
+    grid-template-columns: 42px repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    align-items: center;
+    font-size: 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .contrib-money-grid > :nth-child(4n + 1) { text-align: left; }
+  .contrib-money-grid .amt { font-size: 14px; overflow-wrap: anywhere; }
+  .contrib-money-grid .contrib-inferred-value { color: #64748B; }
+  .contrib-team-head.is-money-split { display: none; }
   .contrib-num-btn { background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: inherit; text-align: right; width: 100%; }
   .contrib-other { margin-bottom: 12px; }
   .contrib-other > summary {
@@ -1032,17 +1050,21 @@
   }
   @media (min-width: 769px) {
     .contrib-team-head { display: grid; }
+    .contrib-team-head.is-money-split { display: none; }
   }
   @media (max-width: 390px) {
-    .contrib-profit { grid-template-columns: 1fr 1fr; }
+    .contrib-profit { grid-template-columns: 1fr; }
     .contrib-profit-num { font-size: 20px; }
     .contrib-periods button { flex: 1 1 calc(33.33% - 6px); font-size: 12px; }
     .contrib-row { grid-template-columns: minmax(64px, 0.85fr) 1fr minmax(96px, 1.05fr); padding: 10px 8px; gap: 6px; }
+    .contrib-row.has-money-split { grid-template-columns: minmax(0, 1fr) minmax(88px, auto); }
     .contrib-row-name { font-size: 13px; }
     .contrib-row-part { font-size: 10px; }
     .contrib-row-profit .amt { font-size: 15px; }
     .contrib-row-orders .n { font-size: 15px; }
     .contrib-row-orders .lbl { font-size: 10px; }
+    .contrib-money-grid { gap: 4px; font-size: 11px; }
+    .contrib-money-grid .amt { font-size: 13px; }
   }
   body:not(.xdd-role-admin):not(.xdd-role-staff) .xdd-contrib-nav { display: none !important; }
   .contrib-home-entry {
@@ -1618,6 +1640,8 @@
           <button type="button" data-period="all" onclick="xddSetContribPeriod('all')">全部</button>
         </div>
         <div class="contrib-note" id="contrib-launch-note" style="display:none;"></div>
+        <div class="contrib-ranking-note xdd-admin-only" id="contrib-ranking-note">排名和奖金只计算「实证」利润。「推断」金额仅供参考，不计入排名和奖金。利润 = 卖价 − 本钱。</div>
+        <div class="contrib-split-unavailable xdd-admin-only xdd-cost-only" id="contrib-split-unavailable" style="display:none;">利润拆分数据暂不可用，请刷新页面。当前数据不可用于排名或奖金。</div>
         <div class="contrib-profit xdd-cost-only" id="contrib-profit"></div>
         <div class="contrib-profit-note xdd-cost-only" id="contrib-profit-note"></div>
         <div class="contrib-disclaimer xdd-admin-only xdd-cost-only" id="contrib-disclaimer">预估利润不等于实收利润，不作为奖金或分佣依据。</div>
@@ -1626,7 +1650,7 @@
         <div class="contrib-empty" id="contrib-empty" style="display:none;">这个时间范围内暂无贡献数据。</div>
         <div class="contrib-section-title xdd-admin-only" id="contrib-team-title" style="display:none;">团队对比</div>
         <div class="contrib-team xdd-admin-only" id="contrib-team"></div>
-        <div class="contrib-inferred-note xdd-admin-only" id="contrib-inferred-note">「推断」= 12-27 前按跟进人推算的历史单，未经人工确认。</div>
+        <div class="contrib-inferred-note xdd-admin-only" id="contrib-inferred-note">「推断」= 12-27 前按跟进人推算的历史单，未经人工确认。排名和奖金只采用实证数据。</div>
         <div class="contrib-self" id="contrib-self"></div>
         <details class="contrib-other xdd-admin-only" id="contrib-other" style="display:none;">
           <summary>其他</summary>
@@ -5921,9 +5945,58 @@ function xddContribCanSeeMoney(role) { return role === 'admin'; }
 function xddContribDashboardVisibility(isAdmin) {
   return {showMoney: !!isAdmin, showOthers: !!isAdmin, showPending: !!isAdmin, showReconciliation: !!isAdmin, showAudit: !!isAdmin, showUnattributed: !!isAdmin, showTeam: !!isAdmin};
 }
+function xddContribMoneyValue(obj, key) {
+  if (!obj || obj[key] === null || obj[key] === undefined || obj[key] === '') return null;
+  var n = Number(obj[key]);
+  return isFinite(n) ? n : null;
+}
+function xddContribSplitMoney(obj, key) {
+  var n = xddContribMoneyValue(obj, key);
+  return n === null ? '—' : escHtml(xddContribFmtMoney(n));
+}
+function xddContribHasSplitMoney(summary) {
+  var recon = (summary && summary.reconciliation) || {};
+  var keys = ['evidenced_gross_profit', 'historical_inferred_gross_profit', 'actual_gross_profit', 'evidenced_revenue', 'historical_inferred_revenue', 'actual_revenue'];
+  var curs = ['rm', 'rmb'];
+  for (var i = 0; i < curs.length; i++) {
+    var cur = recon[curs[i]] || {};
+    for (var j = 0; j < keys.length; j++) if (xddContribMoneyValue(cur, keys[j]) === null) return false;
+  }
+  return true;
+}
+function xddContribRankedSort(a, b) {
+  a = a || {}; b = b || {};
+  var aRm = xddContribMoneyValue(a.rm, 'evidenced_gross_profit');
+  var bRm = xddContribMoneyValue(b.rm, 'evidenced_gross_profit');
+  if (aRm === null && bRm !== null) return 1;
+  if (bRm === null && aRm !== null) return -1;
+  if (aRm !== null && bRm !== null && aRm !== bRm) return bRm - aRm;
+  var aRmb = xddContribMoneyValue(a.rmb, 'evidenced_gross_profit');
+  var bRmb = xddContribMoneyValue(b.rmb, 'evidenced_gross_profit');
+  if (aRmb === null && bRmb !== null) return 1;
+  if (bRmb === null && aRmb !== null) return -1;
+  if (aRmb !== null && bRmb !== null && aRmb !== bRmb) return bRmb - aRmb;
+  var ac = String(a.staff_code || ''), bc = String(b.staff_code || '');
+  return ac < bc ? -1 : (ac > bc ? 1 : 0);
+}
+function xddContribProfitDrillBasis(kind) {
+  if (kind === 'staff_profit_evidenced' || kind === 'period_profit_evidenced') return 'evidenced';
+  if (kind === 'staff_profit_inferred' || kind === 'period_profit_inferred') return 'inferred';
+  if (kind === 'staff_profit' || kind === 'staff_profit_total' || kind === 'period_profit' || kind === 'period_profit_total') return 'total';
+  return '';
+}
+function xddContribProfitDrillLabel(basis) {
+  return basis === 'evidenced' ? '实证' : (basis === 'inferred' ? '推断' : '合计');
+}
 function xddContribZeroStaffRow(staff) {
   staff = staff || {};
-  var z = {order_weight: 0, evidenced_order_weight: 0, historical_inferred_order_weight: 0, revenue: 0, gross_profit: 0, net_profit: 0};
+  var z = {
+    order_weight: 0, evidenced_order_weight: 0, historical_inferred_order_weight: 0,
+    revenue: 0, gross_profit: 0, net_profit: 0,
+    evidenced_revenue: 0, historical_inferred_revenue: 0,
+    evidenced_gross_profit: 0, historical_inferred_gross_profit: 0,
+    evidenced_net_profit: 0, historical_inferred_net_profit: 0
+  };
   return {
     staff_code: staff.staff_code || '',
     display_name: staff.display_name || '',
@@ -5977,116 +6050,23 @@ function xddContribNum0(v) {
   var n = Number(v);
   return isFinite(n) ? n : 0;
 }
-function xddContribNear(a, b, tol) {
-  return Math.abs(xddContribNum0(a) - xddContribNum0(b)) <= (tol == null ? 0.02 : tol);
-}
-function xddContribConfirmedProfitFromRows(staffId, contribRows, ordersById) {
-  var out = {
-    rm: 0, rmb: 0, inferredRm: 0, inferredRmb: 0,
-    rmRevenue: 0, rmbRevenue: 0, rmNet: 0, rmbNet: 0,
-    inferredWeightRm: 0, inferredWeightRmb: 0,
-    totalGrossRm: 0, totalGrossRmb: 0
-  };
-  (contribRows || []).forEach(function(oc) {
-    if (!oc || oc.contribution_role !== 'opener' || oc.status === 'superseded') return;
-    if (String(oc.staff_id) !== String(staffId)) return;
-    var o = ordersById && ordersById[oc.customer_id];
-    if (!o) return;
-    var price = xddContribNum0(o.price), cost = xddContribNum0(o.cost);
-    var share = xddContribNum0(o.share_profit), extra = xddContribNum0(o.extra_fee);
-    var gp = price - cost;
-    var np = price - cost - share + extra;
-    var w = xddContribNum0(oc.credit_weight);
-    var cur = xddContribOrderCurrency(o);
-    var inferred = xddContribIsInferredSource(oc);
-    if (cur === 'RMB') {
-      out.totalGrossRmb += gp * w;
-      if (inferred) { out.inferredRmb += gp * w; out.inferredWeightRmb += w; }
-      else { out.rmb += gp * w; out.rmbRevenue += price * w; out.rmbNet += np * w; }
-    } else {
-      out.totalGrossRm += gp * w;
-      if (inferred) { out.inferredRm += gp * w; out.inferredWeightRm += w; }
-      else { out.rm += gp * w; out.rmRevenue += price * w; out.rmNet += np * w; }
-    }
-  });
-  return out;
-}
-function xddContribOverrideMatchesRpc(override, rpcRow) {
-  if (!override || !rpcRow) return false;
-  var rm = rpcRow.rm || {}, rmb = rpcRow.rmb || {};
-  return xddContribNear(override.inferredWeightRm, rm.historical_inferred_order_weight, 0.00002) &&
-    xddContribNear(override.inferredWeightRmb, rmb.historical_inferred_order_weight, 0.00002) &&
-    xddContribNear(override.totalGrossRm, rm.gross_profit, 0.02) &&
-    xddContribNear(override.totalGrossRmb, rmb.gross_profit, 0.02);
-}
-function xddContribAcceptOverride(override, rpcRow, staff) {
-  if (!override || !rpcRow || !staff) return null;
-  if (!xddContribOverrideMatchesRpc(override, rpcRow)) return null;
-  override.valid = true;
-  return override;
-}
 function xddContribProfitDisplay(row, override) {
   row = row || {};
-  var hasInf = xddContribHasInferred(row);
-  var valid = !!(hasInf && override && override.valid);
-  if (hasInf && valid) {
-    return {
-      rm: xddContribNum0(override.rm), rmb: xddContribNum0(override.rmb),
-      note: '不含历史推断',
-      inferredRm: xddContribNum0(override.inferredRm), inferredRmb: xddContribNum0(override.inferredRmb),
-      showInferredAmounts: true,
-      rmRevenue: xddContribNum0(override.rmRevenue), rmbRevenue: xddContribNum0(override.rmbRevenue),
-      rmNet: xddContribNum0(override.rmNet), rmbNet: xddContribNum0(override.rmbNet),
-      detailNote: ''
-    };
-  }
-  if (hasInf) {
-    return {
-      rm: xddContribNum0(row.rm && row.rm.gross_profit), rmb: xddContribNum0(row.rmb && row.rmb.gross_profit),
-      note: '包含历史推断，明细暂不可用',
-      inferredRm: 0, inferredRmb: 0, showInferredAmounts: false,
-      rmRevenue: xddContribNum0(row.rm && row.rm.revenue), rmbRevenue: xddContribNum0(row.rmb && row.rmb.revenue),
-      rmNet: xddContribNum0(row.rm && row.rm.net_profit), rmbNet: xddContribNum0(row.rmb && row.rmb.net_profit),
-      detailNote: '包含历史推断'
-    };
-  }
+  var rm = row.rm || {}, rmb = row.rmb || {};
   return {
-    rm: xddContribNum0(row.rm && row.rm.gross_profit), rmb: xddContribNum0(row.rmb && row.rmb.gross_profit),
-    note: '', inferredRm: 0, inferredRmb: 0, showInferredAmounts: false,
-    rmRevenue: xddContribNum0(row.rm && row.rm.revenue), rmbRevenue: xddContribNum0(row.rmb && row.rmb.revenue),
-    rmNet: xddContribNum0(row.rm && row.rm.net_profit), rmbNet: xddContribNum0(row.rmb && row.rmb.net_profit),
-    detailNote: ''
+    rm: xddContribMoneyValue(rm, 'evidenced_gross_profit'),
+    rmb: xddContribMoneyValue(rmb, 'evidenced_gross_profit'),
+    inferredRm: xddContribMoneyValue(rm, 'historical_inferred_gross_profit'),
+    inferredRmb: xddContribMoneyValue(rmb, 'historical_inferred_gross_profit'),
+    totalRm: xddContribMoneyValue(rm, 'gross_profit'),
+    totalRmb: xddContribMoneyValue(rmb, 'gross_profit'),
+    rmRevenue: xddContribMoneyValue(rm, 'revenue'),
+    rmbRevenue: xddContribMoneyValue(rmb, 'revenue'),
+    evidencedRmRevenue: xddContribMoneyValue(rm, 'evidenced_revenue'),
+    evidencedRmbRevenue: xddContribMoneyValue(rmb, 'evidenced_revenue'),
+    inferredRmRevenue: xddContribMoneyValue(rm, 'historical_inferred_revenue'),
+    inferredRmbRevenue: xddContribMoneyValue(rmb, 'historical_inferred_revenue')
   };
-}
-function xddContribRpcInferredWeight(summary) {
-  var rm = 0, rmb = 0;
-  ((summary && summary.by_staff) || []).forEach(function(r) {
-    rm += xddContribNum0(r && r.rm && r.rm.historical_inferred_order_weight);
-    rmb += xddContribNum0(r && r.rmb && r.rmb.historical_inferred_order_weight);
-  });
-  return {rm: rm, rmb: rmb};
-}
-function xddContribAdjustPeriodTotals(summary, contribRows, ordersById) {
-  var recon = (summary && summary.reconciliation) || {};
-  var rmActual = xddContribNum0(recon.rm && recon.rm.actual_gross_profit);
-  var rmbActual = xddContribNum0(recon.rmb && recon.rmb.actual_gross_profit);
-  var rpcW = xddContribRpcInferredWeight(summary);
-  var hasInf = rpcW.rm > 0 || rpcW.rmb > 0;
-  if (!hasInf) return {rm: rmActual, rmb: rmbActual, excluded: false, hasInferred: false, note: ''};
-  var infRm = 0, infRmb = 0, wRm = 0, wRmb = 0;
-  (contribRows || []).forEach(function(oc) {
-    if (!oc || oc.contribution_role !== 'opener' || oc.status === 'superseded') return;
-    if (!xddContribIsInferredSource(oc)) return;
-    var o = ordersById && ordersById[oc.customer_id];
-    if (!o) return;
-    var gp = xddContribNum0(o.price) - xddContribNum0(o.cost);
-    var w = xddContribNum0(oc.credit_weight);
-    if (xddContribOrderCurrency(o) === 'RMB') { infRmb += gp * w; wRmb += w; }
-    else { infRm += gp * w; wRm += w; }
-  });
-  var match = xddContribNear(wRm, rpcW.rm, 0.00002) && xddContribNear(wRmb, rpcW.rmb, 0.00002);
-  if (!match) return {rm: rmActual, rmb: rmbActual, excluded: false, hasInferred: true, note: '包含历史推断'};
-  return {rm: rmActual - infRm, rmb: rmbActual - infRmb, excluded: true, hasInferred: true, note: '不含历史推断'};
 }
 function xddContribOrderAllOpenersInferred(orderId, contribRows) {
   var openers = (contribRows || []).filter(function(oc) {
@@ -6106,7 +6086,10 @@ function xddContribDistinctOrderCount(rows) {
 }
 function xddContribReconcileOk(recon) {
   recon = recon || {};
-  return Number(recon.reconcile_order_diff || 0) === 0 && Number(recon.reconcile_net_profit_diff || 0) === 0;
+  if (Number(recon.reconcile_order_diff || 0) !== 0 || Number(recon.reconcile_net_profit_diff || 0) !== 0) return false;
+  var rm = recon.rm || {}, rmb = recon.rmb || {};
+  return Number(rm.split_revenue_diff || 0) === 0 && Number(rm.split_gross_profit_diff || 0) === 0 &&
+    Number(rmb.split_revenue_diff || 0) === 0 && Number(rmb.split_gross_profit_diff || 0) === 0;
 }
 function xddContribIsPostLaunch(createdAt) {
   var t = Date.parse(createdAt || '');
@@ -6242,8 +6225,6 @@ function xddContribPendingLabel(hasPending, detailsOk) {
 function xddContribTopProfitNote(opts) {
   opts = opts || {};
   var parts = ['按下单日期，含未完成', '合计 ' + Number(opts.orders || 0) + ' 单'];
-  if (opts.inferred === 'excluded') parts.push('利润不含历史推断');
-  else if (opts.inferred === 'included') parts.push('利润包含历史推断');
   if (opts.pending) parts.push(opts.pending);
   return parts.join(' · ');
 }
@@ -6258,8 +6239,10 @@ function xddContribPeriodHasPendingOpener(contribRows) {
   });
 }
 function xddContribDrillShouldIncludeInferred(kind, excludedInferred) {
+  var basis = xddContribProfitDrillBasis(kind);
+  if (basis === 'evidenced') return false;
+  if (basis === 'inferred' || basis === 'total') return true;
   if (kind === 'staff_orders') return false;
-  if (kind !== 'staff_profit' && kind !== 'period_profit') return false;
   return !excludedInferred;
 }
 function xddContribOriginUpdate(opener, origin) {
@@ -6470,28 +6453,66 @@ function xddContribDrillBtn(kind, staff, arg, inner, extraStyle) {
     ' data-drill-staff="' + xddContribEscAttr(staff || '') + '"' +
     ' data-drill-arg="' + xddContribEscAttr(arg || '') + '">' + inner + '</button>';
 }
+function xddContribPeriodTileHtml(curKey, reconCur) {
+  reconCur = reconCur || {};
+  var html = '<div class="contrib-profit-tile">' +
+    '<div class="contrib-profit-cur">' + escHtml(curKey) + ' 实证利润</div>' +
+    xddContribDrillBtn('period_profit_evidenced', '', curKey, '<div class="contrib-profit-num"><em>' + xddContribSplitMoney(reconCur, 'evidenced_gross_profit') + '</em></div>') +
+    xddContribDrillBtn('period_profit_inferred', '', curKey, '<div class="contrib-profit-sub">推断利润：' + xddContribSplitMoney(reconCur, 'historical_inferred_gross_profit') + '</div>') +
+    xddContribDrillBtn('period_profit_total', '', curKey, '<div class="contrib-profit-sub">利润合计：' + xddContribSplitMoney(reconCur, 'actual_gross_profit') + '</div>') +
+    '<div class="contrib-profit-rev">营业额：实证 ' + xddContribSplitMoney(reconCur, 'evidenced_revenue') +
+      ' · 推断 ' + xddContribSplitMoney(reconCur, 'historical_inferred_revenue') +
+      ' · 合计 ' + xddContribSplitMoney(reconCur, 'actual_revenue') + '</div>';
+  var uGp = xddContribMoneyValue(reconCur, 'unattributed_gross_profit');
+  var uRev = xddContribMoneyValue(reconCur, 'unattributed_revenue');
+  if ((uGp !== null && uGp !== 0) || (uRev !== null && uRev !== 0)) {
+    html += '<div class="contrib-profit-unattr">未归属（不计入排名和奖金）：利润 ' + xddContribSplitMoney(reconCur, 'unattributed_gross_profit') +
+      ' · 营业额 ' + xddContribSplitMoney(reconCur, 'unattributed_revenue') + '</div>';
+  }
+  return html + '</div>';
+}
 function xddRenderContribProfit(summary, totals, pendingLabel) {
   var box = document.getElementById('contrib-profit');
   var note = document.getElementById('contrib-profit-note');
+  var splitNote = document.getElementById('contrib-split-unavailable');
   if (!box) return;
-  if (!xddCanSeeCost()) { box.innerHTML = ''; if (note) note.textContent = ''; return; }
+  if (!(xddIsAdmin() && xddCanSeeCost())) { box.innerHTML = ''; if (note) note.textContent = ''; if (splitNote) splitNote.style.display = 'none'; return; }
   var recon = (summary && summary.reconciliation) || {};
   var rm = recon.rm || {}, rmb = recon.rmb || {};
-  var rmGp = totals ? totals.rm : Number(rm.actual_gross_profit || 0);
-  var rmbGp = totals ? totals.rmb : Number(rmb.actual_gross_profit || 0);
   var orders = Number(rm.actual_order_count || 0) + Number(rmb.actual_order_count || 0);
-  box.innerHTML =
-    '<button type="button" class="contrib-profit-tile" data-drill-kind="period_profit" data-drill-staff="" data-drill-arg="RM"><div class="contrib-profit-cur">RM 预估利润</div><div class="contrib-profit-num"><em>' + escHtml(xddContribFmtMoney(rmGp)) + '</em></div></button>' +
-    '<button type="button" class="contrib-profit-tile" data-drill-kind="period_profit" data-drill-staff="" data-drill-arg="RMB"><div class="contrib-profit-cur">RMB 预估利润</div><div class="contrib-profit-num"><em>' + escHtml(xddContribFmtMoney(rmbGp)) + '</em></div></button>';
-  var inferred = '';
-  if (totals && totals.excluded) inferred = 'excluded';
-  else if (totals && totals.hasInferred) inferred = 'included';
-  if (note) note.textContent = xddContribTopProfitNote({orders: orders, inferred: inferred, pending: pendingLabel || ''});
+  box.innerHTML = xddContribPeriodTileHtml('RM', rm) + xddContribPeriodTileHtml('RMB', rmb);
+  if (note) note.textContent = xddContribTopProfitNote({orders: orders, pending: pendingLabel || ''});
+  if (splitNote) splitNote.style.display = xddContribHasSplitMoney(summary) ? 'none' : 'block';
+}
+function xddContribMoneyCell(kind, code, cur, obj, key, inferred) {
+  return '<span>' + xddContribDrillBtn(kind, code, cur, '<span class="amt' + (inferred ? ' contrib-inferred-value' : '') + '">' + xddContribSplitMoney(obj, key) + '</span>') + '</span>';
+}
+function xddContribMoneySplitHtml(row, code) {
+  var rm = (row && row.rm) || {}, rmb = (row && row.rmb) || {};
+  return '<div class="contrib-row-profit contrib-money-split xdd-cost-only"><div class="contrib-money-grid">' +
+    '<span>币种</span><span>实证利润</span><span>推断利润</span><span>合计利润</span>' +
+    '<strong>RM</strong>' +
+    xddContribMoneyCell('staff_profit_evidenced', code, 'RM', rm, 'evidenced_gross_profit', false) +
+    xddContribMoneyCell('staff_profit_inferred', code, 'RM', rm, 'historical_inferred_gross_profit', true) +
+    xddContribMoneyCell('staff_profit_total', code, 'RM', rm, 'gross_profit', false) +
+    '<strong>RMB</strong>' +
+    xddContribMoneyCell('staff_profit_evidenced', code, 'RMB', rmb, 'evidenced_gross_profit', false) +
+    xddContribMoneyCell('staff_profit_inferred', code, 'RMB', rmb, 'historical_inferred_gross_profit', true) +
+    xddContribMoneyCell('staff_profit_total', code, 'RMB', rmb, 'gross_profit', false) +
+    '</div></div>';
+}
+function xddContribRevenueDetailHtml(row) {
+  var rm = (row && row.rm) || {}, rmb = (row && row.rmb) || {};
+  return '<div class="contrib-row-detail xdd-cost-only">RM 营业额：实证 ' + xddContribSplitMoney(rm, 'evidenced_revenue') +
+    ' · 推断 ' + xddContribSplitMoney(rm, 'historical_inferred_revenue') +
+    ' · 合计 ' + xddContribSplitMoney(rm, 'revenue') +
+    '<br>RMB 营业额：实证 ' + xddContribSplitMoney(rmb, 'evidenced_revenue') +
+    ' · 推断 ' + xddContribSplitMoney(rmb, 'historical_inferred_revenue') +
+    ' · 合计 ' + xddContribSplitMoney(rmb, 'revenue') + '</div>';
 }
 function xddContribTeamRowHtml(row, staff, profitOverride, pendingLabel) {
   var name = (staff && staff.display_name) || row.display_name || '';
   var pc = row.participation_counts || {};
-  var shown = xddContribProfitDisplay(row, profitOverride);
   var split = xddContribWeightSplit(row);
   var orders = split.total;
   var code = row.staff_code || '';
@@ -6500,20 +6521,7 @@ function xddContribTeamRowHtml(row, staff, profitOverride, pendingLabel) {
   bits.push(xddContribDrillBtn('staff_role', code, 'payment_follower', '收款跟进 ' + Number(pc.payment_follower_count || 0), 'width:auto;text-align:left;'));
   if (Number(pc.executor_count || 0) > 0) bits.push(xddContribDrillBtn('staff_role', code, 'executor', '执行 ' + Number(pc.executor_count), 'width:auto;text-align:left;'));
   if (Number(pc.assistant_count || 0) > 0) bits.push(xddContribDrillBtn('staff_role', code, 'assistant', '协助 ' + Number(pc.assistant_count), 'width:auto;text-align:left;'));
-  var inferred = '';
-  if (shown.note) {
-    inferred = '<div class="contrib-inferred">' + escHtml(shown.note);
-    if (shown.showInferredAmounts) inferred += ' · 历史推断 RM ' + escHtml(xddContribFmtMoney(shown.inferredRm)) + ' · RMB ' + escHtml(xddContribFmtMoney(shown.inferredRmb));
-    inferred += '</div>';
-  }
-  var detail = '';
-  if (xddCanSeeCost()) {
-    detail = '<div class="contrib-row-detail">RM 营业额 ' + escHtml(xddContribFmtMoney(shown.rmRevenue)) +
-      ' · 净利润 ' + escHtml(xddContribFmtMoney(shown.rmNet)) +
-      '<br>RMB 营业额 ' + escHtml(xddContribFmtMoney(shown.rmbRevenue)) +
-      ' · 净利润 ' + escHtml(xddContribFmtMoney(shown.rmbNet)) +
-      (shown.detailNote ? ('<br>' + escHtml(shown.detailNote)) : '') + '</div>';
-  }
+  var showMoney = xddIsAdmin() && xddCanSeeCost();
   var pendingHtml = pendingLabel ? ('<div class="contrib-pending-flag">' + escHtml(pendingLabel) + '</div>') : '';
   if (code === 'pending_confirm') pendingHtml = '<div class="contrib-pending-flag">待确认</div>' + pendingHtml;
   var inferredTag = split.inferred > 0 ? ' <span class="contrib-status contrib-status-inferred">推断</span>' : '';
@@ -6521,15 +6529,11 @@ function xddContribTeamRowHtml(row, staff, profitOverride, pendingLabel) {
     '<span class="lbl">实证 ' + escHtml(xddContribFmtNum(split.evidenced, 2)) + '</span>' +
     '<span class="lbl">推断 ' + escHtml(xddContribFmtNum(split.inferred, 2)) + '</span>' +
     '<span class="lbl">合计 ' + escHtml(xddContribFmtNum(split.total, 2)) + '</span>';
-  return '<div class="contrib-row" data-staff-code="' + xddContribEscAttr(code) + '">' +
+  return '<div class="contrib-row' + (showMoney ? ' has-money-split' : '') + '" data-staff-code="' + xddContribEscAttr(code) + '">' +
     '<div><div class="contrib-row-name">' + escHtml(name) + inferredTag + '</div><div class="contrib-row-part">' + bits.join(' · ') + '</div>' + pendingHtml + '</div>' +
-    '<div class="contrib-row-profit">' +
-      (xddCanSeeCost() ? (xddContribDrillBtn('staff_profit', code, 'RM', '<span class="cur">RM 预估利润</span><span class="amt">' + escHtml(xddContribFmtMoney(shown.rm)) + '</span>') +
-      xddContribDrillBtn('staff_profit', code, 'RMB', '<span class="cur">RMB 预估利润</span><span class="amt">' + escHtml(xddContribFmtMoney(shown.rmb)) + '</span>')) : '') +
-      inferred +
-    '</div>' +
     '<div class="contrib-row-orders">' + xddContribDrillBtn('staff_orders', code, '', splitHtml) + '</div>' +
-    detail +
+    (showMoney ? xddContribMoneySplitHtml(row, code) : '') +
+    (showMoney ? xddContribRevenueDetailHtml(row) : '') +
     '</div>';
 }
 function xddRenderContribTeam(summary, directory, profitMap, contribRows, detailsOk) {
@@ -6538,9 +6542,16 @@ function xddRenderContribTeam(summary, directory, profitMap, contribRows, detail
   if (!team) return;
   if (!xddIsAdmin()) { team.innerHTML = ''; if (title) title.style.display = 'none'; return; }
   var ranked = xddContribMergeDirectory(summary && summary.by_staff, directory, true);
+  ranked.sort(xddContribRankedSort);
   if (title) title.style.display = ranked.length ? 'block' : 'none';
   var extras = xddContribRpcExtraRows(summary && summary.by_staff, directory);
-  var html = (ranked.length || extras.length) ? '<div class="contrib-team-head"><span>员工</span><span>预估利润</span><span>实证 / 推断 / 合计</span></div>' : '';
+  var showMoney = xddIsAdmin() && xddCanSeeCost();
+  var html = '';
+  if (ranked.length || extras.length) {
+    html = showMoney
+      ? '<div class="contrib-team-head is-money-split"><span>员工</span><span>单量：实证 / 推断 / 合计</span></div>'
+      : '<div class="contrib-team-head"><span>员工</span><span>预估利润</span><span>实证 / 推断 / 合计</span></div>';
+  }
   ranked.forEach(function(row) {
     var staff = null;
     for (var i = 0; i < directory.length; i++) if (directory[i].staff_code === row.staff_code) staff = directory[i];
@@ -6699,8 +6710,18 @@ async function xddConfirmPendingRow(id) {
   } catch (e) { xddContribWarn(xddContribErrorMessage(e)); }
   finally { xddContribWriteInFlight = false; }
 }
+function xddContribOrderHasOpenerBasis(orderId, contribRows, basis) {
+  return (contribRows || []).some(function(oc) {
+    if (!oc || oc.customer_id !== orderId || oc.contribution_role !== 'opener' || oc.status === 'superseded') return false;
+    if (basis === 'evidenced') return !xddContribIsInferredSource(oc);
+    if (basis === 'inferred') return xddContribIsInferredSource(oc);
+    return true;
+  });
+}
 function xddOpenContribDrill(kind, staffCode, currencyOrRole) {
   if (!xddIsAdmin()) return;
+  var profitBasis = xddContribProfitDrillBasis(kind);
+  if (profitBasis && !xddCanSeeCost()) return;
   if (!xddContribCache.detailsOk && kind !== 'recon') {
     xddContribWarn('明细暂时无法加载，请稍后重试。');
     return;
@@ -6713,21 +6734,22 @@ function xddOpenContribDrill(kind, staffCode, currencyOrRole) {
   (xddStaffDirectory || []).forEach(function(s) { if (s.staff_code === staffCode) staff = s; });
   var pendingBucket = staffCode === 'pending_confirm';
   var rows = [];
-  if (kind === 'staff_orders' || kind === 'staff_profit' || kind === 'staff_role') {
-    var staffExcluded = !!(staff && xddContribCache.staffExcluded && xddContribCache.staffExcluded[staff.staff_id]);
-    var includeStaffInferred = pendingBucket || xddContribDrillShouldIncludeInferred(kind, staffExcluded);
+  var staffProfitKind = kind === 'staff_orders' || kind === 'staff_role' || (profitBasis && kind.indexOf('staff_profit') === 0);
+  if (staffProfitKind) {
     contribs.forEach(function(oc) {
       if (oc.status === 'superseded') return;
       if (kind === 'staff_role') {
         if (oc.contribution_role !== currencyOrRole) return;
       } else if (oc.contribution_role !== 'opener') return;
-      if (!includeStaffInferred && xddContribIsInferredSource(oc)) return;
+      if (profitBasis === 'evidenced' && xddContribIsInferredSource(oc)) return;
+      if (profitBasis === 'inferred' && !xddContribIsInferredSource(oc)) return;
+      if (!profitBasis && !pendingBucket && xddContribIsInferredSource(oc)) return;
       if (pendingBucket) {
         if (oc.staff_id != null && oc.staff_id !== '') return;
       } else if (!staff || String(oc.staff_id) !== String(staff.staff_id)) return;
       var o = ordersById[oc.customer_id];
       if (!o || !xddContribInScopeOrder(o, start, end)) return;
-      if (kind === 'staff_profit' && currencyOrRole && xddContribOrderCurrency(o) !== currencyOrRole) return;
+      if (profitBasis && currencyOrRole && xddContribOrderCurrency(o) !== currencyOrRole) return;
       rows.push({
         customer_no: o.customer_no,
         followup: o.followup,
@@ -6736,16 +6758,16 @@ function xddOpenContribDrill(kind, staffCode, currencyOrRole) {
       });
     });
     xddContribDrill.title = (pendingBucket ? '待确认' : (staff && staff.display_name ? staff.display_name : '')) +
-      (kind === 'staff_profit' ? (' · ' + (currencyOrRole || '') + ' 预估利润相关订单') : (kind === 'staff_role' ? (' · ' + xddContribRoleLabel(currencyOrRole)) : ' · 主责订单'));
-  } else if (kind === 'period_profit') {
-    var includePeriodInferred = xddContribDrillShouldIncludeInferred('period_profit', !!xddContribCache.periodExcluded);
+      (profitBasis ? (' · ' + (currencyOrRole || '') + ' ' + xddContribProfitDrillLabel(profitBasis) + '利润相关订单') : (kind === 'staff_role' ? (' · ' + xddContribRoleLabel(currencyOrRole)) : ' · 主责订单'));
+  } else if (profitBasis && (kind === 'period_profit' || kind.indexOf('period_profit') === 0)) {
     orders.forEach(function(o) {
+      if (!xddContribInScopeOrder(o, start, end)) return;
       if (currencyOrRole && xddContribOrderCurrency(o) !== currencyOrRole) return;
+      if (profitBasis !== 'total' && !xddContribOrderHasOpenerBasis(o.id, contribs, profitBasis)) return;
       var allInferred = xddContribOrderAllOpenersInferred(o.id, contribs);
-      if (!includePeriodInferred && allInferred) return;
       rows.push({customer_no: o.customer_no, followup: o.followup, role: currencyOrRole || '订单', status: allInferred ? '历史推断' : (o.status || '')});
     });
-    xddContribDrill.title = (currencyOrRole || '') + ' 预估利润相关订单';
+    xddContribDrill.title = (currencyOrRole || '') + ' ' + xddContribProfitDrillLabel(profitBasis) + '利润相关订单';
   } else if (kind === 'unattributed') {
     var has = {};
     contribs.forEach(function(oc) { if (oc.contribution_role === 'opener' && oc.status !== 'superseded') has[oc.customer_id] = 1; });
@@ -6767,7 +6789,9 @@ function xddOpenContribDrill(kind, staffCode, currencyOrRole) {
     xddContribDrill.title = '对账差异';
     xddContribDrill.rows = [
       {customer_no: 'RM', followup: '订单差 ' + Number(rm.reconcile_order_diff || 0), role: '净利润差', status: xddContribFmtMoney(rm.reconcile_net_profit_diff || 0)},
-      {customer_no: 'RMB', followup: '订单差 ' + Number(rmb.reconcile_order_diff || 0), role: '净利润差', status: xddContribFmtMoney(rmb.reconcile_net_profit_diff || 0)}
+      {customer_no: 'RMB', followup: '订单差 ' + Number(rmb.reconcile_order_diff || 0), role: '净利润差', status: xddContribFmtMoney(rmb.reconcile_net_profit_diff || 0)},
+      {customer_no: 'RM 营业额拆分差额', followup: xddContribMoneyValue(rm, 'split_revenue_diff') === null ? '—' : xddContribFmtMoney(xddContribMoneyValue(rm, 'split_revenue_diff')), role: '利润拆分差额', status: xddContribMoneyValue(rm, 'split_gross_profit_diff') === null ? '—' : xddContribFmtMoney(xddContribMoneyValue(rm, 'split_gross_profit_diff'))},
+      {customer_no: 'RMB 营业额拆分差额', followup: xddContribMoneyValue(rmb, 'split_revenue_diff') === null ? '—' : xddContribFmtMoney(xddContribMoneyValue(rmb, 'split_revenue_diff')), role: '利润拆分差额', status: xddContribMoneyValue(rmb, 'split_gross_profit_diff') === null ? '—' : xddContribFmtMoney(xddContribMoneyValue(rmb, 'split_gross_profit_diff'))}
     ];
     xddContribDrill.page = 1;
     xddRenderContribDrill();
@@ -6793,7 +6817,7 @@ function xddRenderContribDrill() {
   if (title) title.textContent = xddContribDrill.title || '订单明细';
   list.innerHTML = slice.map(function(r) {
     var no = String(r.customer_no || '—');
-    var label = (no === 'RM' || no === 'RMB') ? no : ('订单 #' + no);
+    var label = (/^\d+(\.\d+)?$/.test(no) ? ('订单 #' + no) : no);
     return '<div class="contrib-drill-row"><span>' + escHtml(label) + '</span><span>' + escHtml(r.followup || '未填') + '</span><span>' + escHtml((r.role || '') + ' · ' + (r.status || '')) + '</span></div>';
   }).join('') || '<div class="contrib-pending-meta">没有符合条件的订单。</div>';
   if (pager) {
@@ -6834,37 +6858,6 @@ async function xddLoadContributionDashboard() {
     xddContribCache.pending = scope.pending;
     xddContribCache.pendingOrders = scope.pendingOrders || {};
     xddContribCache.detailsOk = detailsOk;
-    var ordersById = xddContribOrdersById(scope.orders);
-    var profitMap = {};
-    var confirmedTotals = null;
-    if (isAdmin && xddCanSeeCost()) {
-      if (detailsOk) {
-        (xddStaffDirectory || []).forEach(function(s) {
-          var rpcRow = ((summary && summary.by_staff) || []).filter(function(r) { return r.staff_code === s.staff_code; })[0];
-          if (!rpcRow || !xddContribHasInferred(rpcRow)) return;
-          var recomputed = xddContribConfirmedProfitFromRows(s.staff_id, scope.contribs, ordersById);
-          var accepted = xddContribAcceptOverride(recomputed, rpcRow, s);
-          if (accepted) profitMap[s.staff_id] = accepted;
-        });
-        confirmedTotals = xddContribAdjustPeriodTotals(summary, scope.contribs, ordersById);
-      } else if (((summary && summary.by_staff) || []).some(xddContribHasInferred)) {
-        var recon = (summary && summary.reconciliation) || {};
-        confirmedTotals = {
-          rm: Number((recon.rm && recon.rm.actual_gross_profit) || 0),
-          rmb: Number((recon.rmb && recon.rmb.actual_gross_profit) || 0),
-          hasInferred: true,
-          excluded: false,
-          note: '包含历史推断'
-        };
-      }
-    }
-    var staffExcluded = {};
-    (xddStaffDirectory || []).forEach(function(s) {
-      var rpcRow = ((summary && summary.by_staff) || []).filter(function(r) { return r.staff_code === s.staff_code; })[0];
-      staffExcluded[s.staff_id] = !rpcRow || !xddContribHasInferred(rpcRow) || !!(profitMap[s.staff_id] && profitMap[s.staff_id].valid);
-    });
-    xddContribCache.staffExcluded = staffExcluded;
-    xddContribCache.periodExcluded = !(confirmedTotals && confirmedTotals.hasInferred) || !!(confirmedTotals && confirmedTotals.excluded);
     var pendingLabel = xddContribPendingLabel(detailsOk && xddContribPeriodHasPendingOpener(scope.contribs), detailsOk);
     var hasOpeners = {};
     scope.contribs.forEach(function(oc) { if (oc.contribution_role === 'opener' && oc.status !== 'superseded') hasOpeners[oc.customer_id] = 1; });
@@ -6878,11 +6871,11 @@ async function xddLoadContributionDashboard() {
       empty.textContent = '这个时间范围内暂无贡献数据。';
     }
     if (isAdmin && empty) empty.style.display = 'none';
-    xddRenderContribProfit(summary, confirmedTotals, pendingLabel);
+    xddRenderContribProfit(summary, {}, pendingLabel);
     xddRenderContribAttention(scope.pending, postUnattr, summary && summary.reconciliation, summary && summary.governance, detailsOk);
-    xddRenderContribTeam(summary, xddStaffDirectory, profitMap, scope.contribs, detailsOk);
+    xddRenderContribTeam(summary, xddStaffDirectory, {}, scope.contribs, detailsOk);
     xddRenderContribSelf(summary);
-    xddRenderContribOther(summary, xddStaffDirectory, prelaunch, profitMap, scope.contribs, detailsOk);
+    xddRenderContribOther(summary, xddStaffDirectory, prelaunch, {}, scope.contribs, detailsOk);
     var pendingWrap = document.getElementById('contrib-pending');
     if (pendingWrap) pendingWrap.style.display = 'none';
     var drill = document.getElementById('contrib-drill');

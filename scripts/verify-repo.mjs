@@ -313,7 +313,7 @@ function checkContributionHelpers() {
   }
   let api;
   try {
-    api = new Function(src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribWeightSplit,xddContribRpcExtraRows,xddContribConfirmedProfitFromRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribAcceptOverride,xddContribProfitDisplay,xddContribAdjustPeriodTotals,xddContribOrderCurrency,xddContribNormSubmitDate,xddContribReasonOk,xddContribFormatNote,xddContribPendingLabel,xddContribTopProfitNote,xddContribStaffHasPendingOpener,xddContribPeriodHasPendingOpener,xddContribDrillShouldIncludeInferred,xddContribOriginUpdate,xddContribSupersedePatch,xddContribDelivererEmptyLabel,xddContribDelivererKeepDefault,xddContribRecordedStaffText};')();
+    api = new Function('escHtml', src + '\nreturn {xddContribRoleLabel,xddContribStatusLabel,xddContribErrorMessage,xddContribPeriodRange,xddContribClampPeriod,xddBuildFollowupOptions,xddFollowupDefaultName,xddContribOpenerLocked,xddContribCanSeeMoney,xddContribDashboardVisibility,xddContribMergeDirectory,xddContribHasInferred,xddContribWeightSplit,xddContribRpcExtraRows,xddContribPendingAgeBad,xddContribDistinctOrderCount,xddContribReconcileOk,xddContribIsPostLaunch,xddContribSummaryIsEmpty,xddContribFmtMoney,xddContribShouldPatchLifecycle,xddContribEditFollowupUsesDefault,xddContribNewFollowupUsesDefault,xddContribUseTextFollowup,xddContribIsStale,xddContribPendingStartsEmpty,xddContribOrdersQuery,xddContribContribQueryForOrderIds,xddContribSubmitDateInRange,xddContribMainOrderCount,xddContribIdBatches,xddContribIsInferredSource,xddContribProfitDisplay,xddContribOrderCurrency,xddContribNormSubmitDate,xddContribReasonOk,xddContribFormatNote,xddContribPendingLabel,xddContribTopProfitNote,xddContribStaffHasPendingOpener,xddContribPeriodHasPendingOpener,xddContribDrillShouldIncludeInferred,xddContribOriginUpdate,xddContribSupersedePatch,xddContribDelivererEmptyLabel,xddContribDelivererKeepDefault,xddContribRecordedStaffText,xddContribMoneyValue,xddContribSplitMoney,xddContribHasSplitMoney,xddContribRankedSort,xddContribProfitDrillBasis,xddContribZeroStaffRow};')(function(s) { return String(s == null ? '' : s); });
   } catch (err) {
     fail('contribution helpers failed to evaluate: ' + err.message);
     return;
@@ -359,9 +359,15 @@ function checkContributionHelpers() {
     fail('contribution page must offer 近3个月, 2026年全年, and 全部');
   } else pass('contribution page offers historical quick ranges');
 
-  if (html.indexOf('「推断」= 12-27 前按跟进人推算的历史单，未经人工确认。') === -1) {
+  if (html.indexOf('「推断」= 12-27 前按跟进人推算的历史单，未经人工确认。排名和奖金只采用实证数据。') === -1) {
     fail('contribution page must show the inferred-history note');
   } else pass('contribution page shows the inferred-history note');
+  if (html.indexOf('排名和奖金只计算「实证」利润。「推断」金额仅供参考，不计入排名和奖金。利润 = 卖价 − 本钱。') === -1) {
+    fail('contribution page must show the ranking and bonus evidenced-profit note');
+  } else pass('contribution page shows the ranking and bonus evidenced-profit note');
+  if (html.indexOf('id="contrib-ranking-note"') === -1 || html.indexOf('id="contrib-profit"') === -1 || html.indexOf('id="contrib-ranking-note"') > html.indexOf('id="contrib-profit"')) {
+    fail('ranking note must appear before the profit cards');
+  } else pass('ranking note appears before the profit cards');
 
   const staffRows = [
     {staff_id: 1, display_name: '员工甲', auth_user_id: 'u-admin', actor_kind: 'human', is_active: true, include_in_ranking: true, staff_code: 'jia'},
@@ -392,16 +398,14 @@ function checkContributionHelpers() {
   const merged = api.xddContribMergeDirectory([], staffRows, true);
   if (merged.length !== 2 || merged[0].participation_counts.opener_orders !== 0) fail('ranked staff missing from by_staff must be filled with zeros');
   else pass('ranked staff missing from summary are filled with zeros');
-
-  const profit = api.xddContribConfirmedProfitFromRows(1, [
-    {customer_id: 'o1', staff_id: 1, contribution_role: 'opener', credit_weight: 1, source: 'auto_trigger', status: 'confirmed'},
-    {customer_id: 'o2', staff_id: 1, contribution_role: 'opener', credit_weight: 1, source: 'historical_inferred', status: 'inferred'},
-  ], {
-    o1: {price: 100, cost: 40, cost_type: 'RM'},
-    o2: {price: 80, cost: 20, cost_type: 'RM'},
-  });
-  if (profit.rm !== 60 || profit.inferredRm !== 60) fail('confirmed-only profit must exclude historical inferred rows: ' + JSON.stringify(profit));
-  else pass('confirmed-only profit excludes historical inferred contribution');
+  const zeroRow = api.xddContribZeroStaffRow(staffRows[0]);
+  if (zeroRow.rm.evidenced_gross_profit !== 0 || zeroRow.rm.historical_inferred_gross_profit !== 0 || zeroRow.rmb.evidenced_revenue !== 0 || zeroRow.rm.evidenced_net_profit !== 0) {
+    fail('zero staff row must fill new split money fields with 0: ' + JSON.stringify(zeroRow.rm));
+  } else pass('zero staff row fills new split money fields with 0');
+  const shallow = api.xddContribMergeDirectory([{staff_code: 'jia', rm: {gross_profit: 9}, rmb: {gross_profit: 1}}], staffRows, true);
+  if (api.xddContribMoneyValue(shallow[0].rm, 'evidenced_gross_profit') !== null) {
+    fail('shallow merge must not hide missing split fields from RPC rows');
+  } else pass('shallow merge keeps missing split fields visible');
 
   if (!api.xddContribPendingAgeBad('2026-12-26T00:00:00Z', Date.parse('2026-12-27T12:00:00Z'))) fail('pending rows older than 24h must be flagged');
   else pass('pending rows older than 24h are flagged');
@@ -409,7 +413,7 @@ function checkContributionHelpers() {
   if (api.xddContribDistinctOrderCount([{customer_id: 'a'}, {customer_id: 'a'}, {customer_id: 'b'}]) !== 2) fail('pending attention must count distinct orders');
   else pass('pending attention counts distinct orders');
 
-  if (!api.xddContribReconcileOk({reconcile_order_diff: 0, reconcile_net_profit_diff: 0}) || api.xddContribReconcileOk({reconcile_order_diff: 1, reconcile_net_profit_diff: 0})) {
+  if (!api.xddContribReconcileOk({reconcile_order_diff: 0, reconcile_net_profit_diff: 0, rm: {split_revenue_diff: 0, split_gross_profit_diff: 0}, rmb: {split_revenue_diff: 0, split_gross_profit_diff: 0}}) || api.xddContribReconcileOk({reconcile_order_diff: 1, reconcile_net_profit_diff: 0}) || api.xddContribReconcileOk({reconcile_order_diff: 0, reconcile_net_profit_diff: 0, rm: {split_revenue_diff: 0.01, split_gross_profit_diff: 0}, rmb: {}})) {
     fail('reconciliation status helper failed');
   } else pass('reconciliation status helper works');
 
@@ -480,46 +484,42 @@ function checkContributionHelpers() {
     fail('cost_type comparison must trim and uppercase');
   } else pass('cost_type comparison trims before matching currency');
 
-  const mixedOrders = {
-    a: {price: 100, cost: 40, share_profit: 10, extra_fee: 5, cost_type: 'RM'},
-    b: {price: 80, cost: 20, share_profit: 0, extra_fee: 0, cost_type: 'RM'},
-  };
-  const mixedRows = [
-    {customer_id: 'a', staff_id: 9, contribution_role: 'opener', credit_weight: 1, source: 'auto_trigger', status: 'pending_confirm'},
-    {customer_id: 'b', staff_id: 9, contribution_role: 'opener', credit_weight: 1, source: 'historical_inferred', status: 'inferred'},
-  ];
-  const mixed = api.xddContribConfirmedProfitFromRows(9, mixedRows, mixedOrders);
-  if (mixed.rm !== 60 || mixed.inferredRm !== 60 || mixed.rmRevenue !== 100 || mixed.rmNet !== 55 || mixed.inferredWeightRm !== 1 || mixed.totalGrossRm !== 120) {
-    fail('revenue and net profit must exclude inferred rows: ' + JSON.stringify(mixed));
-  } else pass('revenue and net profit exclude historical inferred rows');
+  if (api.xddContribMoneyValue({evidenced_gross_profit: -12.5}, 'evidenced_gross_profit') !== -12.5) fail('negative split profit must stay numeric');
+  else pass('negative split profit stays numeric');
+  if (api.xddContribMoneyValue({}, 'evidenced_gross_profit') !== null || api.xddContribSplitMoney({}, 'evidenced_gross_profit') !== '—') {
+    fail('missing split money must display as an em dash');
+  } else pass('missing split money displays as an em dash');
+  if (api.xddContribSplitMoney({evidenced_gross_profit: 0}, 'evidenced_gross_profit') !== '0.00') fail('zero split money must still display 0.00');
+  else pass('zero split money still displays 0.00');
+  if (api.xddContribHasSplitMoney({reconciliation: {rm: {actual_gross_profit: 1, actual_revenue: 2}, rmb: {actual_gross_profit: 0, actual_revenue: 0}}})) {
+    fail('missing split fields must mark split money unavailable');
+  } else pass('missing split fields mark split money unavailable');
+  if (!api.xddContribHasSplitMoney({reconciliation: {
+    rm: {evidenced_gross_profit: 1, historical_inferred_gross_profit: 2, actual_gross_profit: 3, evidenced_revenue: 4, historical_inferred_revenue: 5, actual_revenue: 9},
+    rmb: {evidenced_gross_profit: 0, historical_inferred_gross_profit: 0, actual_gross_profit: 0, evidenced_revenue: 0, historical_inferred_revenue: 0, actual_revenue: 0}
+  }})) fail('complete split fields must be treated as available');
+  else pass('complete split fields are treated as available');
 
-  const rpcOk = {rm: {historical_inferred_order_weight: 1, gross_profit: 120}, rmb: {historical_inferred_order_weight: 0, gross_profit: 0}};
-  const accepted = api.xddContribAcceptOverride(mixed, rpcOk, {staff_id: 9, include_in_ranking: false});
-  if (!accepted || !accepted.valid) fail('non-ranked staff override must be accepted when totals match');
-  else pass('non-ranked staff rows receive a matching profit override');
+  const displayed = api.xddContribProfitDisplay({
+    rm: {evidenced_gross_profit: 10, historical_inferred_gross_profit: 20, gross_profit: 30, evidenced_revenue: 40, historical_inferred_revenue: 50, revenue: 90},
+    rmb: {evidenced_gross_profit: 1, historical_inferred_gross_profit: 2, gross_profit: 3}
+  }, {valid: true, rm: 999});
+  if (displayed.rm !== 10 || displayed.inferredRm !== 20 || displayed.totalRm !== 30) {
+    fail('profit display must ignore frontend override and read RPC split fields: ' + JSON.stringify(displayed));
+  } else pass('profit display ignores frontend override and reads RPC split fields');
+  const missingDisplay = api.xddContribProfitDisplay({rm: {gross_profit: 120, revenue: 180}, rmb: {}}, null);
+  if (missingDisplay.rm !== null || missingDisplay.totalRm !== 120) {
+    fail('missing evidenced profit must stay empty instead of falling back to totals: ' + JSON.stringify(missingDisplay));
+  } else pass('missing evidenced profit stays empty instead of falling back to totals');
 
-  const excluded = api.xddContribProfitDisplay({rm: {gross_profit: 120, historical_inferred_order_weight: 1, revenue: 180, net_profit: 100}, rmb: {}}, accepted);
-  if (excluded.note !== '不含历史推断' || excluded.rm !== 60 || excluded.showInferredAmounts !== true) {
-    fail('valid override must label excluded inferred profit: ' + JSON.stringify(excluded));
-  } else pass('valid override labels main numbers as excluding historical inference');
-
-  const fallback = api.xddContribProfitDisplay({rm: {gross_profit: 120, historical_inferred_order_weight: 1, revenue: 180, net_profit: 100}, rmb: {}}, null);
-  if (fallback.note !== '包含历史推断，明细暂不可用' || fallback.rm !== 120 || fallback.detailNote !== '包含历史推断') {
-    fail('missing override must keep RPC value and truthful fallback label: ' + JSON.stringify(fallback));
-  } else pass('missing override keeps RPC profit and fallback label');
-
-  const bad = api.xddContribAcceptOverride(Object.assign({}, mixed, {totalGrossRm: 1}), rpcOk, {staff_id: 9});
-  if (bad) fail('mismatched override must be rejected');
-  else pass('mismatched profit override is rejected');
-
-  const totals = api.xddContribAdjustPeriodTotals(
-    {by_staff: [{rm: {historical_inferred_order_weight: 1}, rmb: {historical_inferred_order_weight: 0}}], reconciliation: {rm: {actual_gross_profit: 200}, rmb: {actual_gross_profit: 0}}},
-    mixedRows,
-    mixedOrders
-  );
-  if (!totals.excluded || totals.rm !== 140 || totals.note !== '不含历史推断') {
-    fail('period totals must subtract inferred gross profit for a mixed split: ' + JSON.stringify(totals));
-  } else pass('period totals subtract inferred gross profit for a mixed split');
+  const ranked = [
+    {staff_code: 'b', rm: {evidenced_gross_profit: 10}, rmb: {evidenced_gross_profit: 1}},
+    {staff_code: 'a', rm: {evidenced_gross_profit: 10}, rmb: {evidenced_gross_profit: 5}},
+    {staff_code: 'c', rm: {evidenced_gross_profit: 20}, rmb: {evidenced_gross_profit: 0}},
+    {staff_code: 'd', rm: {}, rmb: {}},
+  ].sort(api.xddContribRankedSort);
+  if (ranked.map(r => r.staff_code).join(',') !== 'c,a,b,d') fail('ranked staff must sort by RM evidenced profit, then RMB, then staff_code: ' + ranked.map(r => r.staff_code).join(','));
+  else pass('ranked staff sort by RM evidenced profit, then RMB, then staff_code');
 
   if (/onclick\s*=\s*["'][^"']*staff_code/.test(html) || /onclick="xddOpenContribDrill\([^"]*staff_code/.test(html)) {
     fail('staff_code must not be interpolated into onclick attributes');
@@ -530,9 +530,23 @@ function checkContributionHelpers() {
   } else pass('xddOpenContribDrill is not used in inline onclick attributes');
 
   const otherFn = extractNamedFunction(html, 'xddRenderContribOther');
-  if (!otherFn || otherFn.indexOf('profitMap') === -1 || otherFn.indexOf('profitMap && staff ? profitMap[staff.staff_id]') === -1) {
-    fail('xddRenderContribOther must receive and use profitMap');
-  } else pass('xddRenderContribOther receives and uses profitMap');
+  if (!otherFn || otherFn.indexOf('profitMap') === -1) {
+    fail('xddRenderContribOther must keep the profitMap parameter');
+  } else pass('xddRenderContribOther keeps the profitMap parameter');
+  const loadFn = extractNamedFunction(html, 'xddLoadContributionDashboard');
+  if (!loadFn || loadFn.indexOf('xddContribConfirmedProfitFromRows') !== -1 || loadFn.indexOf('profitMap') !== -1 || loadFn.indexOf('xddContribFetchAdminScope') === -1) {
+    fail('dashboard load must stop frontend profit recomputation and keep admin detail fetch');
+  } else pass('dashboard load stops frontend profit recomputation and keeps admin detail fetch');
+  const profitFn = extractNamedFunction(html, 'xddRenderContribProfit');
+  const tileFn = extractNamedFunction(html, 'xddContribPeriodTileHtml');
+  if (!profitFn || !tileFn || tileFn.indexOf('period_profit_evidenced') === -1 || tileFn.indexOf('evidenced_gross_profit') === -1 || tileFn.indexOf('<div class="contrib-profit-tile">') === -1 || tileFn.indexOf('<button type="button" class="contrib-profit-tile"') !== -1) {
+    fail('period profit cards must show evidenced profit without nested card buttons');
+  } else pass('period profit cards show evidenced profit without nested card buttons');
+  const rowFn = extractNamedFunction(html, 'xddContribTeamRowHtml');
+  const moneyFn = extractNamedFunction(html, 'xddContribMoneySplitHtml');
+  if (!rowFn || !moneyFn || moneyFn.indexOf('staff_profit_evidenced') === -1 || moneyFn.indexOf('historical_inferred_gross_profit') === -1 || moneyFn.indexOf('contrib-money-split') === -1) {
+    fail('staff rows must show evidenced, inferred, and total profit');
+  } else pass('staff rows show evidenced, inferred, and total profit');
 
   if (api.xddContribReasonOk('') || api.xddContribReasonOk('   ') || api.xddContribReasonOk('x'.repeat(201)) || !api.xddContribReasonOk('核对后确认')) {
     fail('reason validation must reject empty or overlong reasons');
@@ -550,17 +564,21 @@ function checkContributionHelpers() {
     fail('staff pending opener helper must match the current staff');
   } else pass('staff pending opener helper matches the current staff');
 
-  const topNote = api.xddContribTopProfitNote({orders: 4, inferred: 'excluded', pending: '含待确认'});
-  if (topNote.indexOf('利润不含历史推断') === -1 || topNote.indexOf('含待确认') === -1 || topNote.indexOf('不含历史推断') === topNote.indexOf('利润不含历史推断')) {
-    fail('top profit note must use 利润不含历史推断 and 含待确认: ' + topNote);
-  } else pass('top profit note uses 利润不含历史推断 and pending text');
-  if (api.xddContribTopProfitNote({orders: 1, inferred: 'included', pending: '可能含待确认'}).indexOf('利润包含历史推断') === -1) {
-    fail('top profit note must use 利润包含历史推断');
-  } else pass('top profit note uses 利润包含历史推断');
+  const topNote = api.xddContribTopProfitNote({orders: 4, pending: '含待确认'});
+  if (topNote.indexOf('按下单日期，含未完成') === -1 || topNote.indexOf('合计 4 单') === -1 || topNote.indexOf('含待确认') === -1 || topNote.indexOf('利润不含历史推断') !== -1 || topNote.indexOf('利润包含历史推断') !== -1 || topNote.indexOf('明细暂不可用') !== -1) {
+    fail('top profit note must keep order count and pending text only: ' + topNote);
+  } else pass('top profit note keeps order count and pending text only');
 
-  if (api.xddContribDrillShouldIncludeInferred('staff_orders', false) || !api.xddContribDrillShouldIncludeInferred('staff_profit', false) || api.xddContribDrillShouldIncludeInferred('staff_profit', true) || !api.xddContribDrillShouldIncludeInferred('period_profit', false)) {
+  if (api.xddContribProfitDrillBasis('staff_profit_evidenced') !== 'evidenced' || api.xddContribProfitDrillBasis('period_profit_inferred') !== 'inferred' || api.xddContribProfitDrillBasis('staff_profit') !== 'total' || api.xddContribProfitDrillBasis('period_profit') !== 'total') {
+    fail('profit drill kinds must map evidenced, inferred, and total');
+  } else pass('profit drill kinds map evidenced, inferred, and total');
+  if (api.xddContribDrillShouldIncludeInferred('staff_orders', false) || api.xddContribDrillShouldIncludeInferred('staff_profit_evidenced', false) || !api.xddContribDrillShouldIncludeInferred('staff_profit_inferred', false) || !api.xddContribDrillShouldIncludeInferred('period_profit_total', false)) {
     fail('drill-down inferred inclusion must follow the displayed profit basis');
   } else pass('drill-down inferred inclusion follows the displayed profit basis');
+  const drillFn = extractNamedFunction(html, 'xddOpenContribDrill');
+  if (!drillFn || drillFn.indexOf('xddContribProfitDrillBasis') === -1 || drillFn.indexOf("staffCode === 'pending_confirm'") === -1 || drillFn.indexOf("profitBasis === 'evidenced'") === -1) {
+    fail('profit drill-down must filter evidenced and inferred orders, including pending_confirm');
+  } else pass('profit drill-down filters evidenced and inferred orders, including pending_confirm');
 
   const inferredPatch = api.xddContribOriginUpdate({source: 'historical_inferred'}, 'self_owned');
   const manualPatch = api.xddContribOriginUpdate({source: 'auto_trigger'}, 'company');
